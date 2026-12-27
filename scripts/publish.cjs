@@ -4,6 +4,7 @@ const path = require('node:path')
 const readline = require('node:readline')
 const { execFileSync } = require('node:child_process')
 const { readPublished, verifyFiles } = require('./verify-reader.cjs')
+const { externalize, syncImages } = require('./site-images.cjs')
 
 const root = path.resolve(__dirname, '..')
 const siteDir = path.join(root, 'site')
@@ -148,35 +149,38 @@ async function main() {
     sourceFile = findNewestDownload(siteMtime)
   }
 
-  if (sourceFile) {
-    if (!fs.existsSync(sourceFile)) throw Error('找不到文件：' + sourceFile)
-    const incomingHtml = fs.readFileSync(sourceFile, 'utf8')
-    readPublished(incomingHtml)
-    if (opts.dryRun) {
-      console.log('[预演] 将从以下文件导入到 site/index.html：', sourceFile)
-    } else {
-      fs.mkdirSync(siteDir, { recursive: true })
-      fs.writeFileSync(siteFile, incomingHtml, 'utf8')
-      console.log('已导入导出页：', sourceFile)
-    }
+  if (sourceFile && !fs.existsSync(sourceFile)) throw Error('找不到文件：' + sourceFile)
+  const incomingHtml = fs.readFileSync(sourceFile || siteFile, 'utf8')
+  readPublished(incomingHtml)
+  // 插图拆成 site/images/ 下的独立文件，阅读版网页里只留文件路径
+  const { html: targetHtml, files, snapshot: next } = externalize(incomingHtml)
+  const currentHtml = fs.existsSync(siteFile) ? fs.readFileSync(siteFile, 'utf8') : ''
+  const newImages = [...files.keys()].filter((file) => !fs.existsSync(path.join(siteDir, file)))
+  if (opts.dryRun) {
+    if (sourceFile) console.log('[预演] 将从以下文件导入到 site/index.html：', sourceFile)
+  } else {
+    fs.mkdirSync(siteDir, { recursive: true })
+    fs.writeFileSync(siteFile, targetHtml, 'utf8')
+    syncImages(siteDir, files, next)
+    if (sourceFile) console.log('已导入导出页：', sourceFile)
   }
+  if (newImages.length)
+    console.log(
+      (opts.dryRun ? '[预演] 将新增' : '已新增') +
+        '插图 ' +
+        newImages.length +
+        ' 张到 site/images/',
+    )
 
   // 2. 校验阅读版内容与发布目录
   verifyFiles(siteDir)
 
-  const targetHtml =
-    opts.dryRun && sourceFile
-      ? fs.readFileSync(sourceFile, 'utf8')
-      : fs.readFileSync(siteFile, 'utf8')
-  const next = readPublished(targetHtml)
   const prev = readCommittedSnapshot()
 
-  // 3. 检查是否真有改动
+  // 3. 检查是否真有改动（包括 site/images/ 里的插图）
   const siteChanged =
-    (opts.dryRun && sourceFile
-      ? targetHtml !== fs.readFileSync(siteFile, 'utf8') ||
-        Boolean(git(['status', '--porcelain', 'site/index.html']).trim())
-      : Boolean(git(['status', '--porcelain', 'site/index.html']).trim()))
+    (opts.dryRun && (targetHtml !== currentHtml || newImages.length > 0)) ||
+    Boolean(git(['status', '--porcelain', '--', 'site']).trim())
 
   if (!siteChanged) {
     console.log('site/index.html 与线上最新提交一致，没有需要发布的新内容。')
@@ -208,8 +212,8 @@ async function main() {
     }
   }
 
-  // 5. 仅提交并推送 site/index.html（避免误提交未改完的源码）
-  git(['add', 'site/index.html'])
+  // 5. 仅提交并推送 site/（index.html 与插图，避免误提交未改完的源码）
+  git(['add', '-A', '--', 'site'])
   git(['commit', '-m', message], { inherit: true })
   console.log('\n正在推送到 GitHub...')
   git(['push'], { inherit: true })

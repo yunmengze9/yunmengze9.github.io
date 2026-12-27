@@ -22,22 +22,31 @@ function show(title, html) {
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
+const archiveRow = (p) =>
+  '<span><small>' +
+  esc(p.cat) +
+  '</small><br>' +
+  esc(p.title) +
+  '</span><small>' +
+  date(p) +
+  '</small>'
 function postList(posts, action = 'readPost') {
   return (
     posts
-      .map(
-        (p) =>
-          '<button class="archive" data-action="' +
-          action +
-          '" data-id="' +
-          p.id +
-          '"><span><small>' +
-          esc(p.cat) +
-          '</small><br>' +
-          esc(p.title) +
-          '</span><small>' +
-          date(p) +
-          '</small></button>',
+      .map((p) =>
+        action === 'readPost'
+          ? '<a class="archive" href="#post-' +
+            p.id +
+            '" data-action="openPost">' +
+            archiveRow(p) +
+            '</a>'
+          : '<button class="archive" data-action="' +
+            action +
+            '" data-id="' +
+            p.id +
+            '">' +
+            archiveRow(p) +
+            '</button>',
       )
       .join('') || '<p class="empty">没有找到文章</p>'
   )

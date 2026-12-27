@@ -1,15 +1,29 @@
-import { data, cats, templates, persist } from './store.js'
+import { data, cats, templates, persist, quota, usage } from './store.js'
 import { $, modal, show, postList } from './ui.js'
-import { choose, filter } from './reader.js'
+import { choose, filter, currentPostId, route, home } from './reader.js'
 import { note } from './format.js'
+import { prepareImage, ACCEPTED } from './image.js'
 function save(next) {
   try {
     persist(next)
   } catch {
-    alert('无法保存，请检查浏览器存储权限或剩余空间。')
+    alert('无法保存，请检查浏览器存储权限或剩余空间（插图较多时可能超出本地存储上限）。')
     return
   }
   modal.close()
+  const id = currentPostId()
+  if (id !== null) {
+    const post = next.posts.find((p) => p.id === id)
+    if (!post || post.draft) {
+      // The open article was converted to a draft or deleted: leave its now-invalid route.
+      home()
+      return
+    }
+    // The open article is still published: refresh the article view and the home list.
+    choose('全部')
+    route()
+    return
+  }
   choose('全部')
 }
 function profile() {
@@ -46,7 +60,7 @@ function edit(id) {
     p ? '编辑文章' : '写文章',
     '<form id="editor"><input id="title" placeholder="文章标题" required maxlength="100"><div class="row"><select aria-label="分类" id="cat">' +
       cats.map((c) => '<option>' + c + '</option>').join('') +
-      '</select><input aria-label="日期" type="date" required id="date"></div><textarea id="body" rows="9" placeholder="写下此刻的想法，第一行会作为摘要…" required></textarea><small>内容仅保存在当前浏览器。导出阅读版可分享已发布文章。</small><div class="tools"><button class="pill primary">' +
+      '</select><input aria-label="日期" type="date" required id="date"></div><textarea id="body" rows="9" placeholder="写下此刻的想法，第一行会作为摘要…" required></textarea><small>内容仅保存在当前浏览器，插图会压缩后嵌入文章。导出阅读版可分享已发布文章。<span id="quota"></span></small><div class="tools"><button class="pill primary">' +
       (p && !p.draft ? '更新文章' : '发布文章') +
       '</button><button class="pill" value="draft">' +
       (p && !p.draft ? '转为草稿' : '存草稿') +
@@ -60,13 +74,56 @@ function edit(id) {
   $('body').value = p?.body || ''
   $('cat').value = p?.cat || (filter === '全部' ? cats[0] : filter)
   const area = $('body')
+  // Images from every post, so a marker copied from another article still resolves.
+  const images = Object.create(null)
+  for (const post of data.posts) Object.assign(images, post.images)
+  Object.assign(images, p?.images)
+  const rest = data.posts.filter((a) => a.id !== id)
+  let busy = false
   area.insertAdjacentHTML(
     'beforebegin',
-    '<div class="tools"><button type="button" class="pill" id="outline">插入栏目模板</button><button type="button" class="pill" id="snippet">代码块</button><button type="button" class="pill" id="toggle">预览</button></div><div id="preview" hidden></div>',
+    '<div class="tools"><button type="button" class="pill" id="outline">插入栏目模板</button><button type="button" class="pill" id="snippet">代码块</button><button type="button" class="pill" id="image" title="插入后可在方括号里写图片说明">插入图片</button><button type="button" class="pill" id="toggle">预览</button></div><div id="preview" hidden></div>',
   )
   function insert(text) {
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end')
     area.focus()
+  }
+  // Inserts text as its own paragraph and returns where the text starts.
+  function insertBlock(text) {
+    const start = area.selectionStart,
+      end = area.selectionEnd,
+      before = area.value.slice(0, start),
+      after = area.value.slice(end)
+    const lead = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : ''
+    const tail = after && !after.startsWith('\n\n') ? (after.startsWith('\n') ? '\n' : '\n\n') : ''
+    area.setRangeText(lead + text + tail, start, end, 'end')
+    return start + lead.length
+  }
+  function collect(body) {
+    const used = Object.create(null)
+    for (const [, imageId] of body.matchAll(/!\[[^\]]*\]\(img:([\w-]+)\)/g))
+      if (Object.hasOwn(images, imageId)) used[imageId] = images[imageId]
+    return used
+  }
+  function build(draft) {
+    const body = area.value.trim()
+    const used = collect(body)
+    return {
+      id: id ?? Date.now(),
+      title: $('title').value.trim(),
+      body,
+      date: $('date').value,
+      cat: $('cat').value,
+      draft,
+      ...(Object.keys(used).length ? { images: used } : {}),
+    }
+  }
+  const mb = (n) => (n / 1048576).toFixed(1)
+  function meter() {
+    const size = usage({ ...data, posts: [build(true), ...rest] })
+    $('quota').textContent = '本地存储约已用 ' + mb(size) + ' / ' + mb(quota) + ' MB。'
+    $('quota').classList.toggle('warn', size > quota * 0.8)
+    return size
   }
   $('outline').onclick = () => {
     const sections = templates[$('cat').value]
@@ -80,36 +137,75 @@ function edit(id) {
     insert('\n~~~\n' + code + '\n~~~\n')
     if (!code) area.selectionEnd = area.selectionStart = area.selectionEnd - 5
   }
+  $('image').onclick = () => {
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.accept = ACCEPTED.join(',')
+    picker.multiple = true
+    picker.onchange = async () => {
+      const files = [...picker.files]
+      if (!files.length) return
+      const button = $('image')
+      busy = button.disabled = true
+      button.textContent = '正在处理图片…'
+      let last = null
+      try {
+        for (const file of files) {
+          try {
+            const { dataUrl } = await prepareImage(file)
+            if (!area.isConnected) return
+            let imageId
+            do imageId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+            while (Object.hasOwn(images, imageId))
+            images[imageId] = dataUrl
+            const marker = '![](img:' + imageId + ')'
+            last = { at: insertBlock(marker), marker }
+          } catch (error) {
+            alert(file.name + '：' + (error?.message || '无法读取图片。'))
+          }
+        }
+      } finally {
+        busy = false
+        if (button.isConnected) {
+          button.disabled = area.hidden
+          button.textContent = '插入图片'
+        }
+      }
+      if (!last) return
+      // Put the cursor between the brackets so the caption can be typed right away.
+      if (!area.hidden && area.value.startsWith(last.marker, last.at)) {
+        area.setSelectionRange(last.at + 2, last.at + 2)
+        area.focus()
+      }
+      if (meter() > quota)
+        alert('插图后预计超出浏览器本地存储上限（约 5 MB），保存可能失败。请删减图片后再保存。')
+    }
+    picker.click()
+  }
   $('toggle').onclick = () => {
     area.hidden = !area.hidden
     $('preview').hidden = !area.hidden
-    $('preview').innerHTML = note(area.value || '尚未输入正文')
+    $('preview').innerHTML = note(area.value || '尚未输入正文', images)
     $('toggle').textContent = area.hidden ? '继续编辑' : '预览'
     $('outline').disabled = $('snippet').disabled = area.hidden
+    $('image').disabled = area.hidden || busy
   }
   area.oninvalid = () => {
     if (area.hidden) $('toggle').click()
   }
   $('date').value =
     p?.date || new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  const rest = data.posts.filter((a) => a.id !== id)
   if (p)
     $('remove').onclick = () => {
       if (confirm('确定删除这篇文章？')) save({ ...data, posts: rest })
     }
   $('editor').onsubmit = (e) => {
     e.preventDefault()
-    const post = {
-      id: id ?? Date.now(),
-      title: $('title').value.trim(),
-      body: $('body').value.trim(),
-      date: $('date').value,
-      cat: $('cat').value,
-      draft: e.submitter?.value === 'draft',
-    }
+    const post = build(e.submitter?.value === 'draft')
     if (!post.title || !post.body) return alert('请填写标题和正文')
     save({ ...data, posts: [post, ...rest] })
   }
+  if (p?.images) meter()
 }
 
 export { edit, profile, drafts, save }

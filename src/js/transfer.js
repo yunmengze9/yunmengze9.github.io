@@ -1,5 +1,6 @@
 import { data, cats, visible, key, legacy } from './store.js'
 import { save } from './editor.js'
+import { isImageData } from './format.js'
 function importOld() {
   const input = document.createElement('input')
   input.type = 'file'
@@ -11,7 +12,7 @@ function importOld() {
       if (![name, bio, about].every((v) => typeof v === 'string') || !Array.isArray(posts))
         throw Error()
       const ids = new Set()
-      const clean = posts.map(({ id, title, body, date, cat, draft }) => {
+      const clean = posts.map(({ id, title, body, date, cat, draft, images }) => {
         if (
           !Number.isSafeInteger(id) ||
           ids.has(id) ||
@@ -22,7 +23,23 @@ function importOld() {
         ids.add(id)
         if (Object.hasOwn(legacy, cat)) cat = legacy[cat]
         if (!cats.includes(cat)) throw Error()
-        return { id, title, body, date, cat, draft: !!draft }
+        const kept = {}
+        if (images !== undefined) {
+          if (!images || typeof images !== 'object' || Array.isArray(images)) throw Error()
+          for (const [name, value] of Object.entries(images)) {
+            if (!/^[A-Za-z0-9][\w-]*$/.test(name) || !isImageData(value)) throw Error()
+            kept[name] = value
+          }
+        }
+        return {
+          id,
+          title,
+          body,
+          date,
+          cat,
+          draft: !!draft,
+          ...(Object.keys(kept).length ? { images: kept } : {}),
+        }
       })
       if (localStorage.getItem(key))
         return alert('当前浏览器已有博客数据，为避免覆盖，已取消导入。')
@@ -39,7 +56,14 @@ function download() {
   const page = document.documentElement.cloneNode(true)
   page.querySelector('dialog').replaceChildren()
   page.querySelector('dialog').removeAttribute('open')
-  page.querySelector('#write').remove()
+  page.querySelector('#write')?.remove()
+  // The downloaded page always opens on the home view, even when exporting from an article.
+  const postView = page.querySelector('#postView')
+  postView?.replaceChildren()
+  postView?.setAttribute('hidden', '')
+  for (const view of page.querySelectorAll('.hero, .panel')) view.removeAttribute('hidden')
+  page.querySelector('nav [data-action="home"]')?.classList.add('active')
+  page.querySelector('title').textContent = data.name + "'s Blog"
   page.querySelector('#published').textContent = JSON.stringify({
     ...data,
     posts: visible(),

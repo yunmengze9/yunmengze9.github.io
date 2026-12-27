@@ -67,6 +67,28 @@ h2 {
   border-radius: 21px;
   background: linear-gradient(122deg, #dbeeff12, #e6e7ff02 52%, #b69dfc0d), #10162c94;
 }
+a.post.glass,
+a.archive {
+  color: inherit;
+  text-decoration: none;
+}
+/* Anchors do not inherit the button transitions, so repeat them for the links. */
+a.post.glass {
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+a.archive {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
 .post > div {
   min-width: 0;
 }

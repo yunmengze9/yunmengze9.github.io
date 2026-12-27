@@ -27,9 +27,13 @@ for (const p of data.posts) if (Object.hasOwn(legacy, p.cat)) p.cat = legacy[p.c
 const visible = () =>
   data.posts.filter((p) => !p.draft).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
 
+// Browsers give each site roughly 5 MB of localStorage; the whole blog is one entry.
+const quota = 5 * 1024 * 1024
+const usage = (next) => key.length + JSON.stringify(next).length
+
 function persist(next) {
   localStorage.setItem(key, JSON.stringify(next))
   data = next
 }
 
-export { reader, key, data, cats, templates, legacy, visible, persist }
+export { reader, key, data, cats, templates, legacy, visible, persist, quota, usage }

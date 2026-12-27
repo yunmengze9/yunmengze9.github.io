@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { folder, verifyImages } = require('./site-images.cjs')
 
 function readPublished(html) {
   const match = html.match(/<script type="application\/json" id="published">([\s\S]*?)<\/script>/)
@@ -11,9 +12,13 @@ function readPublished(html) {
   return snapshot
 }
 function verifyFiles(site) {
-  const files = fs.readdirSync(site).sort()
+  const files = fs
+    .readdirSync(site)
+    .filter((name) => name !== folder)
+    .sort()
   if (files.join('|') !== 'index.html|preview.jpg')
-    throw Error('site/ 应只包含阅读版 index.html 和分享缩略图 preview.jpg')
+    throw Error('site/ 应只包含阅读版 index.html、分享缩略图 preview.jpg 和插图目录 images/')
+  verifyImages(site, readPublished(fs.readFileSync(path.join(site, 'index.html'), 'utf8')))
 }
 module.exports = { readPublished, verifyFiles }
 if (require.main === module) {

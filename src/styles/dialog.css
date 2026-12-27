@@ -170,6 +170,43 @@ article.note {
 .note ul {
   padding-left: 22px;
 }
+.note img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 10px;
+}
+.note-figure {
+  margin: 18px 0;
+  text-align: center;
+}
+.note-figure img {
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px #01041e45;
+}
+.note-figure figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.note-missing {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px dashed #ffc8cd88;
+  border-radius: 8px;
+  color: #ffc8cd;
+  font-size: 13px;
+}
+p.note-missing {
+  display: block;
+  text-align: center;
+}
+#quota.warn {
+  color: #ffd58a;
+}
 #editor .tools {
   margin: 8px 0;
 }

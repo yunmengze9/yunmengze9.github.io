@@ -1,20 +1,31 @@
 import { reader } from './store.js'
 import { modal, setupGlass } from './ui.js'
-import { layout, render, choose, home, archive, searchPosts, readPost, about } from './reader.js'
+import {
+  layout,
+  render,
+  choose,
+  home,
+  archive,
+  searchPosts,
+  about,
+  route,
+  copyLink,
+} from './reader.js'
 import { edit, profile, drafts } from './editor.js'
 import { importOld, download } from './transfer.js'
 
-// Delegation also handles buttons created when the dialog changes.
+// Delegation also handles controls created when the dialog or the article view changes.
 const actions = {
   home,
   archive,
   about,
   searchPosts,
   close: () => modal.close(),
+  openPost: () => modal.close(),
+  copyLink,
   grid: () => layout(false),
   list: () => layout(true),
   choose: (button) => choose(button.textContent),
-  readPost: (button) => readPost(Number(button.dataset.id)),
 }
 if (!reader)
   Object.assign(actions, {
@@ -25,9 +36,14 @@ if (!reader)
     download,
   })
 document.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-action]')
-  if (button && Object.hasOwn(actions, button.dataset.action))
-    actions[button.dataset.action](button)
+  const target = event.target.closest('button[data-action], a[data-action]')
+  if (!target || !Object.hasOwn(actions, target.dataset.action)) return
+  // Ctrl/Cmd/Shift-clicks on links keep their native "open in a new tab" behavior.
+  if (target.tagName === 'A' && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))
+    return
+  actions[target.dataset.action](target)
 })
 setupGlass()
 render()
+route()
+window.addEventListener('hashchange', route)
