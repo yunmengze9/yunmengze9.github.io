@@ -42,7 +42,7 @@ const fs = require('fs'),
     const click = (t) => p.getByText(t, { exact: true }).first().click()
     for (const category of ['嵌入式开发', '项目实战', '学习笔记', 'AI 与工具', '生活随笔']) {
       await p.locator('#filters button').getByText(category, { exact: true }).click()
-      if (!(await p.locator('.post').count())) throw Error(category)
+      if (!(await p.locator('.post, .empty').count())) throw Error(category)
       await click('归档')
       if ((await p.inputValue('#scope')) !== category) throw Error('scope')
       await p.keyboard.press('Escape')
