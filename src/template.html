@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yun 的博客</title>
+    <meta name="theme-color" content="#080b24" />
+    <style>
+      /* styles */
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="glass">
+        <button class="brand" data-action="home">
+          <svg viewBox="0 0 32 32" style="stroke: none">
+            <rect x="1" y="1" width="30" height="30" rx="3" fill="#16181d" />
+            <path
+              d="M8 11l6 5-6 5"
+              fill="none"
+              stroke="#f6f5f0"
+              stroke-width="2.4"
+              stroke-linecap="square"
+              stroke-linejoin="miter"
+            />
+            <rect x="16" y="19" width="8" height="2.4" fill="#d63626" />
+            <rect x="24" y="6" width="3" height="3" fill="#1b4fd8" />
+          </svg>
+          <span id="brand"></span>
+        </button>
+        <nav>
+          <button class="active" data-action="home">首页</button>
+          <button data-action="archive">归档</button>
+          <button data-action="about">关于</button>
+        </nav>
+        <div class="actions">
+          <button class="circle" aria-label="搜索文章" data-action="searchPosts">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+          </button>
+          <button id="write" class="pill primary" data-action="edit">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1zM15 5l4 4" />
+            </svg>
+            写文章
+          </button>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="intro">
+          <div class="eyebrow">
+            <i></i>
+            iM@S
+            <b>×</b>
+            Gundam
+            <b>×</b>
+            Racing
+          </div>
+          <h1>
+            你好，我是
+            <span id="name"></span>
+          </h1>
+          <p class="bio" id="bio"></p>
+          <button class="more" data-action="about">
+            关于我
+            <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+          </button>
+        </div>
+        <img
+          class="art"
+          src="{{hero}}"
+          alt="拉斯维加斯夜赛，柯西高达与红牛 3 号 RB22 一同向左前方行进，天海春香身穿白色 20 周年演出服演唱"
+        />
+      </section>
+      <section class="panel">
+        <div class="row">
+          <h2>最新文章</h2>
+          <div class="filters" id="filters"></div>
+          <div class="switch glass">
+            <button id="grid" aria-label="卡片视图" aria-pressed="true" data-action="grid">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+              </svg>
+            </button>
+            <button id="listView" aria-label="列表视图" aria-pressed="false" data-action="list">
+              <svg viewBox="0 0 24 24"><path d="M4 5h1m4 0h12M4 12h1m4 0h12M4 19h1m4 0h12" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="posts"></div>
+      </section>
+      <footer id="footer"></footer>
+    </main>
+    <dialog id="modal"></dialog>
+    <script type="application/json" id="published">
+      null
+    </script>
+    <script>
+      /* application */
+    </script>
+  </body>
+</html>

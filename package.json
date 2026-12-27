@@ -1,0 +1,16 @@
+{
+  "name": "yun-blog",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "build:reader": "node scripts/build.cjs --reader",
+    "verify": "node scripts/verify-reader.cjs",
+    "test": "npm run build && npm run verify && node tests/blog.cjs",
+    "format": "prettier --write src scripts tests package.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1",
+    "prettier": "3.10.3"
+  }
+}

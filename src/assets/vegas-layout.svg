@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2172" height="724" viewBox="0 0 2172 724" preserveAspectRatio="none">
+  <title>拉斯维加斯夜赛 · RB22 × 天海春香 × RX-105</title>
+  <image href="vegas-xi-sharp.jpg" width="2172" height="724"/>
+  <!-- Local masks follow the original artwork at its native resolution. -->
+  <defs>
+    <filter id="soft-edge"><feGaussianBlur stdDeviation="1.5"/></filter>
+    <mask id="flight-head" maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="290">
+      <path fill="white" filter="url(#soft-edge)" d="M122 -10H458L452 15 344 62 333 91 321 122 302 146 277 149 251 159 230 206 203 214 143 215 134 201 140 154 134 132 117 94Z"/>
+    </mask>
+    <mask id="front-wing" maskUnits="userSpaceOnUse" x="0" y="0" width="703" height="294">
+      <path fill="white" filter="url(#soft-edge)" d="M8 239L70 139 127 117 140 155 199 146 259 143 274 156 308 131 371 140 423 148 488 158 550 171 611 153 636 235 644 262 539 292 325 280 192 283 5 255Z"/>
+    </mask>
+  </defs>
+  <g transform="translate(846 0)">
+    <image href="xi-flight.webp" width="535" height="290" mask="url(#flight-head)"/>
+  </g>
+  <g transform="translate(407 430)">
+    <image href="rb22-wing.webp" width="703" height="294" mask="url(#front-wing)"/>
+  </g>
+  <!-- Local X runs across the panel seams. Local Y follows the nose from cockpit to tip.
+       Project the entire roundel, including the traced block 3, on the same plane. -->
+  <defs>
+    <linearGradient id="nose-paint" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#102067"/>
+      <stop offset=".68" stop-color="#060a31"/>
+      <stop offset="1" stop-color="#09174b"/>
+    </linearGradient>
+  </defs>
+  <g id="nose-roundel" transform="matrix(.54 .052 -.514 .342 801.5 541.5)">
+    <circle r="44" stroke="#fff" stroke-width="3.6" fill="url(#nose-paint)"/>
+    <path fill="#fff" d="M-25-31H14V-20H25V31H-25Z"/>
+    <path fill="#e4241c" d="M-20-26H9V-16H-20ZM10-15H20V26H-20V13H-11V17H10V5H0V-5H10Z"/>
+  </g>
+</svg>
