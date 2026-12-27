@@ -1,6 +1,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { folder, verifyImages } = require('./site-images.cjs')
+const musicFolder = 'music'
+const musicFile = /\.(?:mp3|m4a|ogg|wav|flac|jpe?g|png|webp|svg)$/i
 
 function readPublished(html) {
   const match = html.match(/<script type="application\/json" id="published">([\s\S]*?)<\/script>/)
@@ -11,13 +13,32 @@ function readPublished(html) {
     throw Error('阅读版缺少公开数据或包含草稿')
   return snapshot
 }
+function verifyMusic(site) {
+  const dir = path.join(site, musicFolder)
+  let stat
+  try {
+    stat = fs.lstatSync(dir)
+  } catch (error) {
+    if (error.code === 'ENOENT') return
+    throw error
+  }
+  if (!stat.isDirectory()) throw Error('site/music 必须是目录')
+  for (const name of fs.readdirSync(dir)) {
+    const entry = fs.lstatSync(path.join(dir, name))
+    if (!entry.isFile()) throw Error('site/music/' + name + ' 不是普通文件')
+    if (!musicFile.test(name)) throw Error('site/music/' + name + ' 不是受支持的音频或图片格式')
+  }
+}
 function verifyFiles(site) {
   const files = fs
     .readdirSync(site)
-    .filter((name) => name !== folder)
+    .filter((name) => name !== folder && name !== musicFolder)
     .sort()
   if (files.join('|') !== 'index.html|preview.jpg')
-    throw Error('site/ 应只包含阅读版 index.html、分享缩略图 preview.jpg 和插图目录 images/')
+    throw Error(
+      'site/ 应只包含阅读版 index.html、分享缩略图 preview.jpg、插图目录 images/ 和可选的音乐目录 music/',
+    )
+  verifyMusic(site)
   verifyImages(site, readPublished(fs.readFileSync(path.join(site, 'index.html'), 'utf8')))
 }
 module.exports = { readPublished, verifyFiles }

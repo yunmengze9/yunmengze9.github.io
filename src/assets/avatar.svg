@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <image id="portrait" width="128" height="128" href="{{portrait}}"/>
+    <clipPath id="corners"><rect width="128" height="128" rx="32"/></clipPath>
+    <clipPath id="face">
+      <path d="M29 33C21 15 42 1 49 21Q64 15 80 20Q91 10 98 26C115 12 120 43 104 46L110 51L114 50L116 58L108 61Q109 80 99 89Q103 93 111 92Q109 100 101 100L106 104Q91 110 82 100L65 112L72 99L58 98Q50 111 37 107L47 98L35 96L36 111Q25 105 23 86L18 93Q16 77 25 56L21 56L26 43Q18 47 12 40L17 32Q24 38 29 33Z"/>
+    </clipPath>
+    <linearGradient id="glass" x2=".4" y2="1">
+      <stop stop-color="#cceaff" stop-opacity=".52"/>
+      <stop offset=".48" stop-color="#809fee" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#bcaaff" stop-opacity=".32"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".6" y2="1">
+      <stop stop-color="white" stop-opacity=".82"/>
+      <stop offset=".56" stop-color="#cdeaff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#dddfff" stop-opacity=".52"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#corners)">
+    <use href="#portrait" opacity=".19"/>
+    <rect width="128" height="128" fill="url(#glass)"/>
+    <use href="#portrait" clip-path="url(#face)"/>
+    <path d="M0 0H128V8Q87 34 0 39Z" fill="url(#rim)" opacity=".22"/>
+    <rect x="1.5" y="1.5" width="125" height="125" rx="30.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  </g>
+</svg>

@@ -64,6 +64,14 @@ function download() {
   for (const view of page.querySelectorAll('.hero, .panel')) view.removeAttribute('hidden')
   page.querySelector('nav [data-action="home"]')?.classList.add('active')
   page.querySelector('title').textContent = data.name + "'s Blog"
+  const musicPanel = page.querySelector('#musicPanel')
+  musicPanel?.replaceChildren()
+  musicPanel?.setAttribute('hidden', '')
+  musicPanel?.classList.remove('is-playing')
+  musicPanel?.removeAttribute('style')
+  const musicToggle = page.querySelector('#musicToggle')
+  musicToggle?.classList.remove('is-playing')
+  musicToggle?.setAttribute('aria-expanded', 'false')
   page.querySelector('#published').textContent = JSON.stringify({
     ...data,
     posts: visible(),

@@ -13,6 +13,18 @@ import {
 } from './reader.js'
 import { edit, profile, drafts } from './editor.js'
 import { importOld, download } from './transfer.js'
+import {
+  setupPlayer,
+  toggleMusic,
+  closeMusic,
+  musicPrev,
+  musicPlay,
+  musicNext,
+  musicMute,
+  musicSelect,
+  musicPick,
+  musicClear,
+} from './player.js'
 
 // Delegation also handles controls created when the dialog or the article view changes.
 const actions = {
@@ -26,6 +38,15 @@ const actions = {
   grid: () => layout(false),
   list: () => layout(true),
   choose: (button) => choose(button.textContent),
+  toggleMusic,
+  closeMusic,
+  musicPrev,
+  musicPlay,
+  musicNext,
+  musicMute,
+  musicSelect,
+  musicPick,
+  musicClear,
 }
 if (!reader)
   Object.assign(actions, {
@@ -43,7 +64,8 @@ document.addEventListener('click', (event) => {
     return
   actions[target.dataset.action](target)
 })
-setupGlass()
 render()
 route()
 window.addEventListener('hashchange', route)
+setupGlass()
+setupPlayer()

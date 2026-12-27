@@ -18,6 +18,12 @@ const anyImage = /!\[([^\]]*)\]\([^)\s]*\)/g
 const isImageData = (value) => typeof value === 'string' && dataImage.test(value)
 const isImageSource = (value) =>
   isImageData(value) || (typeof value === 'string' && fileImage.test(value))
+const imageSource = (images, target) => {
+  if (!target.startsWith('img:')) return isImageData(target) ? target : ''
+  const id = target.slice(4)
+  const value = images && Object.hasOwn(images, id) ? images[id] : undefined
+  return isImageSource(value) ? value : ''
+}
 
 const stripImages = (text, keepCaption = false) => text.replace(anyImage, keepCaption ? '$1' : '')
 function summary(body) {
@@ -32,12 +38,7 @@ function note(body, images = {}) {
   // NUL marks placeholders in inline(), so it must not come from the text itself.
   const lines = body.replaceAll('\u0000', '').split('\n'),
     html = []
-  const source = (target) => {
-    if (!target.startsWith('img:')) return isImageData(target) ? target : ''
-    const id = target.slice(4)
-    const value = images && Object.hasOwn(images, id) ? images[id] : undefined
-    return isImageSource(value) ? value : ''
-  }
+  const source = (target) => imageSource(images, target)
   const missing = (caption, tag) =>
     '<' +
     tag +
@@ -97,4 +98,47 @@ function note(body, images = {}) {
   return '<article class="note">' + html.join('') + '</article>'
 }
 
-export { esc, note, isImageData, stripImages, summary }
+function firstImage(body, images = {}) {
+  // Strip NUL first, matching note(); split lines and walk them with the same fence rules.
+  const lines = body.replaceAll('\u0000', '').split('\n')
+  const inlineImage = (text) => {
+    // Hide inline code with NUL placeholders exactly like note()'s inline(), so an image
+    // marker inside a code span is ignored while a code span inside a caption is not.
+    const code = []
+    const processed = text.replace(/`([^`]+)`/g, (_, value) => {
+      code.push(value)
+      return '\u0000' + (code.length - 1) + '\u0000'
+    })
+    for (const match of processed.matchAll(imageSyntax)) {
+      const src = imageSource(images, match[2])
+      if (!src) continue
+      const alt = match[1]
+        .replace(/\u0000(\d+)\u0000/g, (_, index) => '`' + code[Number(index)] + '`')
+        .trim()
+      return { src, alt }
+    }
+    return null
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const fence = line.match(/^(```|~~~)(.*)$/)
+    if (fence) {
+      while (++i < lines.length && lines[i].trim() !== fence[1]) {
+        // Fenced code never contributes a thumbnail, just like note() never renders it.
+      }
+      continue
+    }
+    // note() recognises a whole-line image before it processes inline code.
+    const block = line.match(blockImage)
+    if (block) {
+      const src = imageSource(images, block[2])
+      if (src) return { src, alt: block[1].trim() }
+      continue
+    }
+    const image = inlineImage(line)
+    if (image) return image
+  }
+  return null
+}
+
+export { esc, note, isImageData, stripImages, summary, firstImage }

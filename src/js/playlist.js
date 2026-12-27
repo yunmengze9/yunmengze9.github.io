@@ -1,0 +1,58 @@
+// 歌单配置
+// 把音频文件和专辑封面放进 site/music/（与发布版 site/index.html 同级），
+// 然后按下面的格式填入 tracks 并重新打包即可，cover 可以省略：
+//
+// export const tracks = [
+//   { title: '歌名', artist: '歌手', audio: 'song.mp3', cover: 'cover.jpg' },
+//   { title: '另一首', artist: '歌手', audio: 'another.m4a' },
+// ]
+//
+// 相对文件名在本地写作版（根目录 index.html）从 site/music/ 读取，
+// 在发布后的阅读版（site/index.html）从 music/ 读取。
+// audio 支持 mp3 / m4a / ogg / wav / flac；cover 支持 jpg / jpeg / png / webp / svg。
+// 本地试听生成的临时对象地址和 data:image/ 封面也会被接受。
+export const tracks = [
+  {
+    title: 'M@STERPIECE',
+    artist: '765PRO ALLSTARS',
+    audio: 'masterpiece.mp3',
+    cover: 'masterpiece.webp',
+  },
+  {
+    title: 'READY!!',
+    artist: '765PRO ALLSTARS',
+    audio: 'ready.mp3',
+    cover: 'ready.webp',
+  },
+  {
+    title: 'Snow halation',
+    artist: "μ's",
+    audio: 'snow-halation.mp3',
+    cover: 'snow-halation.webp',
+  },
+  {
+    title: 'Polestar',
+    artist: 'スタァライト九九組',
+    audio: 'polestar.mp3',
+    cover: 'polestar.webp',
+  },
+]
+
+const relativeName = /^[^/\\?#"'<>:]+$/
+const audioExtension = /\.(?:mp3|m4a|ogg|wav|flac)$/i
+const imageExtension = /\.(?:jpe?g|png|webp|svg)$/i
+const dataImage = /^data:image\/(?:png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/]+=*$/i
+const blobScheme = 'blob'
+const blobUrl = new RegExp('^' + blobScheme + ':[A-Za-z0-9:/.+_-]+$')
+
+// Resolve a playlist filename for both the offline writer and the published reader.
+export function resolveMusicAsset(value, reader, kind = 'audio') {
+  if (typeof value !== 'string') return ''
+  const name = value.trim()
+  if (!name) return ''
+  if (blobUrl.test(name)) return name
+  if (kind === 'cover' && dataImage.test(name)) return name
+  if (!relativeName.test(name)) return ''
+  if (!(kind === 'cover' ? imageExtension : audioExtension).test(name)) return ''
+  return (reader ? 'music/' : 'site/music/') + encodeURIComponent(name)
+}

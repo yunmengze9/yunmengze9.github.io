@@ -21,7 +21,7 @@ function bundle(entry) {
 // SVG images loaded through an <img> cannot load external subresources.
 function artwork() {
   const svg = source('assets/vegas-layout.svg').replace(
-    /href="([\w-]+\.(jpg|webp))"/g,
+    /href="([\w-]+\.(jpg|webp|png))"/g,
     (_, file, ext) => {
       const bytes = fs.readFileSync(path.join(root, 'src/assets', file))
       return (
@@ -37,13 +37,23 @@ function artwork() {
 }
 
 const template = source('template.html')
-for (const marker of ['/* styles */', '/* application */', '{{hero}}', '{{favicon}}']) {
+for (const marker of [
+  '/* styles */',
+  '/* application */',
+  '{{hero}}',
+  '{{favicon}}',
+  '{{avatar}}',
+]) {
   if (template.split(marker).length !== 2) throw Error('模板应包含唯一的构建入口 ' + marker)
 }
-const brand = template.match(/<button class="brand"[^>]*>\s*(<svg[\s\S]*?<\/svg>)/)[1]
-const icon = brand.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+const avatar =
+  'data:image/png;base64,' +
+  fs.readFileSync(path.join(root, 'src/assets/avatar.png')).toString('base64')
+const rounded = source('assets/avatar.svg').replace('{{portrait}}', avatar)
+const icon = 'data:image/svg+xml;base64,' + Buffer.from(rounded).toString('base64')
 const editor = template
-  .replace('{{favicon}}', 'data:image/svg+xml;base64,' + Buffer.from(icon).toString('base64'))
+  .replace('{{favicon}}', icon)
+  .replace('{{avatar}}', icon)
   .replace('/* styles */', () => bundle('styles/main.css'))
   .replace('/* application */', () => bundle('js/main.js'))
   .replace('{{hero}}', artwork)

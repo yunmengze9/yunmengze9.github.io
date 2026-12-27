@@ -67,6 +67,31 @@ h2 {
   border-radius: 21px;
   background: linear-gradient(122deg, #dbeeff12, #e6e7ff02 52%, #b69dfc0d), #10162c94;
 }
+.post.glass.has-thumb {
+  flex-direction: column;
+  align-items: stretch;
+}
+.post-thumb {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #070c22;
+}
+.post-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+.post.has-thumb:hover .post-thumb img,
+.post.has-thumb:focus-visible .post-thumb img {
+  transform: scale(1.03);
+}
 a.post.glass,
 a.archive {
   color: inherit;
@@ -109,6 +134,9 @@ a.archive {
   font: 500 12px/1.25 var(--mono);
   color: #bfcae1;
 }
+.post.has-thumb .meta {
+  padding-right: 0;
+}
 .tag {
   --tone: 120, 219, 255;
   padding: 4px 10px;
@@ -143,6 +171,9 @@ h3 {
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.post.has-thumb .summary {
+  -webkit-line-clamp: 2;
+}
 .post .arrow {
   display: grid;
   place-items: center;
@@ -164,6 +195,20 @@ h3 {
   color: white;
   border-color: #a8e7ff75;
   background-color: #7cdcff26;
+}
+.post.has-thumb .arrow {
+  top: 30px;
+  right: 31px;
+  z-index: 1;
+  background: #080d26b8;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.post.has-thumb:hover .arrow,
+.post.has-thumb:focus-visible .arrow {
+  color: white;
+  border-color: #a8e7ff75;
+  background: #14325acc;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .post.glass::before {
@@ -201,9 +246,23 @@ h3 {
   padding: 18px 22px;
   min-height: 0;
 }
+.list .post.glass.has-thumb {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
 .list .post > div {
   flex: 1;
   padding-right: 16px;
+}
+.list .post.has-thumb .post-thumb {
+  flex: none;
+  width: 128px;
+  height: 80px;
+  padding-right: 0;
+  margin-bottom: 0;
+  aspect-ratio: auto;
+  border-radius: 12px;
 }
 .list .meta {
   padding-right: 0;
@@ -213,6 +272,9 @@ h3 {
   font-size: 17.5px;
 }
 .list .summary {
+  -webkit-line-clamp: 1;
+}
+.list .post.has-thumb .summary {
   -webkit-line-clamp: 1;
 }
 .list .arrow {

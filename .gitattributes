@@ -2,5 +2,7 @@
 *.jpg binary
 *.webp binary
 *.png binary
+*.mp3 binary
+*.flac binary
 index.html linguist-generated=true
 site/index.html linguist-generated=true

@@ -186,6 +186,45 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await click('发布文章')
     const helloCard = p.locator('.post').filter({ hasText: 'hello' })
     if ((await helloCard.evaluate((el) => el.tagName)) !== 'A') throw Error('post card link')
+    if (!(await helloCard.evaluate((el) => el.classList.contains('has-thumb'))))
+      throw Error('post card has-thumb')
+    const helloThumb = helloCard.locator('.post-thumb img')
+    if ((await helloThumb.count()) !== 1) throw Error('post thumb')
+    await helloThumb.scrollIntoViewIfNeeded()
+    const helloThumbInfo = await helloThumb.evaluate(async (img) => {
+      await img.decode()
+      return {
+        src: img.getAttribute('src'),
+        alt: img.getAttribute('alt'),
+        width: img.naturalWidth,
+      }
+    })
+    if (helloThumbInfo.width !== 1600 || !helloThumbInfo.src.startsWith('data:image/webp'))
+      throw Error('thumb is not the first image')
+    if (helloThumbInfo.alt !== '') throw Error('thumb alt')
+    // Card and list views both keep the thumbnail, at every common width.
+    for (const width of [320, 390, 720, 1200]) {
+      await p.setViewportSize({ width, height: 850 })
+      const thumb = p.locator('.post').filter({ hasText: 'hello' }).locator('.post-thumb img')
+      if (!(await thumb.isVisible())) throw Error('grid thumb hidden ' + width)
+      await thumb.evaluate((img) => img.decode())
+      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+        throw Error('thumb grid overflow ' + width)
+      await p.click('#listView')
+      await p.locator('#posts.list').waitFor()
+      if (!(await thumb.isVisible())) throw Error('list thumb hidden ' + width)
+      const listThumb = p.locator('.post').filter({ hasText: 'hello' }).locator('.post-thumb')
+      const box = await listThumb.boundingBox()
+      const size = width > 720 ? [128, 80] : [84, 58]
+      if (!box || Math.abs(box.width - size[0]) > 1 || Math.abs(box.height - size[1]) > 1)
+        throw Error('list thumb size ' + width + ' ' + JSON.stringify(box))
+      await thumb.evaluate((img) => img.decode())
+      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+        throw Error('thumb list overflow ' + width)
+      await p.click('#grid')
+      await p.waitForFunction(() => !document.querySelector('#posts').classList.contains('list'))
+    }
+    await p.setViewportSize({ width: 390, height: 850 })
     const helloLink = await helloCard.getAttribute('href')
     if (!/^#post-\d+$/.test(helloLink || '')) throw Error('post link ' + helloLink)
     await click('hello')
@@ -263,6 +302,13 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await click('返回首页')
     await checkHome()
     if ((await p.title()) !== "Yun's Blog") throw Error('home title after back')
+    const exportedThumb = p
+      .locator('.post')
+      .filter({ hasText: 'updated' })
+      .locator('.post-thumb img')
+    if ((await exportedThumb.count()) !== 1) throw Error('exported home thumb')
+    await exportedThumb.scrollIntoViewIfNeeded()
+    await exportedThumb.evaluate((img) => img.decode())
     // What the publish script does: pictures move out of the page into site/images/.
     const site = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-site-'))
     try {
@@ -274,6 +320,20 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       syncImages(site, out.files, out.snapshot)
       verifyFiles(site)
       await p.goto(url.pathToFileURL(path.join(site, 'index.html')).href)
+      const siteThumb = p.locator('.post').filter({ hasText: 'updated' }).locator('.post-thumb img')
+      if ((await siteThumb.count()) !== 1) throw Error('published thumb')
+      await siteThumb.scrollIntoViewIfNeeded()
+      const siteThumbInfo = await siteThumb.evaluate(async (img) => {
+        await img.decode()
+        return {
+          src: img.getAttribute('src'),
+          alt: img.getAttribute('alt'),
+          width: img.naturalWidth,
+        }
+      })
+      if (!/^images\/[0-9a-f]{16}\.webp$/.test(siteThumbInfo.src || ''))
+        throw Error('published thumb path ' + siteThumbInfo.src)
+      if (!siteThumbInfo.width || siteThumbInfo.alt !== '') throw Error('published thumb decode')
       await click('updated')
       await checkArticle('updated')
       if (new URL(p.url()).hash !== searchLink) throw Error('published deep link')
@@ -332,6 +392,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if ((await p.locator('.post').filter({ hasText: title }).locator('.tag').innerText()) !== cat)
         throw Error('migration')
     }
+    if (await p.locator('.post-thumb').count()) throw Error('thumb on text-only post')
     if ((await p.title()) !== "Old's Blog") throw Error('legacy home title')
     // Directly loading an article address renders the article without visiting home first.
     await p.goto('about:blank')
@@ -465,6 +526,15 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       })
       await restored.locator('.post').first().waitFor()
       const restoredCard = restored.locator('.post').first()
+      const restoredThumb = restoredCard.locator('.post-thumb img')
+      if ((await restoredThumb.count()) !== 1) throw Error('imported thumb')
+      await restoredThumb.scrollIntoViewIfNeeded()
+      const restoredThumbInfo = await restoredThumb.evaluate(async (img) => {
+        await img.decode()
+        return { src: img.getAttribute('src'), alt: img.getAttribute('alt') }
+      })
+      if (restoredThumbInfo.src !== exportedSrc || restoredThumbInfo.alt !== '')
+        throw Error('imported thumb source')
       const restoredHref = await restoredCard.getAttribute('href')
       if (!/^#post-\d+$/.test(restoredHref || '')) throw Error('imported post link')
       await restored.getByText('restored image', { exact: true }).click()
@@ -488,6 +558,8 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await restored.fill('#title', 'delete me')
       await restored.fill('#body', 'temporary')
       await restored.getByRole('button', { name: '发布文章', exact: true }).click()
+      const deleteCard = restored.locator('.post').filter({ hasText: 'delete me' })
+      if (await deleteCard.locator('.post-thumb').count()) throw Error('thumb on plain card')
       await restored.locator('.post').filter({ hasText: 'delete me' }).click()
       await restored.locator('#postView article').waitFor()
       await restored.getByText('编辑文章', { exact: true }).click()
@@ -509,6 +581,250 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (await restored.locator('.post').count()) throw Error('deleted post card')
     } finally {
       await context.close()
+    }
+    // Music player: local preview, playback across routes and clean export state.
+    const wav = (() => {
+      const sampleRate = 8000
+      const samples = Math.round(sampleRate * 0.25)
+      const data = Buffer.alloc(samples, 0x80)
+      const header = Buffer.alloc(44)
+      header.write('RIFF', 0)
+      header.writeUInt32LE(36 + data.length, 4)
+      header.write('WAVE', 8)
+      header.write('fmt ', 12)
+      header.writeUInt32LE(16, 16)
+      header.writeUInt16LE(1, 20)
+      header.writeUInt16LE(1, 22)
+      header.writeUInt32LE(sampleRate, 24)
+      header.writeUInt32LE(sampleRate, 28)
+      header.writeUInt16LE(1, 32)
+      header.writeUInt16LE(8, 34)
+      header.write('data', 36)
+      header.writeUInt32LE(data.length, 40)
+      return Buffer.concat([header, data])
+    })()
+    const musicContext = await b.newContext({ viewport: { width: 1360, height: 920 } })
+    try {
+      const music = await musicContext.newPage()
+      music.setDefaultTimeout(4000)
+      music.on('pageerror', (e) => errors.push(e))
+      await music.addInitScript(() => {
+        const NativeAudio = window.Audio
+        window.__musicAudios = []
+        window.Audio = function (...args) {
+          const audio = new NativeAudio(...args)
+          window.__musicAudios.push(audio)
+          return audio
+        }
+        window.Audio.prototype = NativeAudio.prototype
+      })
+      await music.goto(indexUrl)
+      await music.evaluate(() =>
+        localStorage.setItem(
+          'yun-blog-1',
+          JSON.stringify({
+            name: 'Music',
+            bio: 'music test',
+            about: 'music test',
+            posts: [
+              {
+                id: 501,
+                title: '音乐测试文章',
+                body: '正文内容',
+                date: '2026-12-27',
+                cat: '学习笔记',
+                draft: false,
+              },
+            ],
+          }),
+        ),
+      )
+      await music.reload()
+      await music.locator('.post').first().waitFor()
+      const audioState = () =>
+        music.evaluate(() => {
+          const audio = window.__musicAudios?.[0]
+          return audio
+            ? {
+                paused: audio.paused,
+                duration: audio.duration,
+                currentTime: audio.currentTime,
+                muted: audio.muted,
+                volume: audio.volume,
+              }
+            : null
+        })
+
+      // 1. Toggle, configured playlist with album cover, and the local preview button.
+      if ((await music.locator('#musicToggle').count()) !== 1) throw Error('music toggle')
+      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
+        throw Error('music initial expanded')
+      if (!(await music.locator('#musicPanel').isHidden())) throw Error('music panel initial')
+      await music.click('#musicToggle')
+      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'true')
+        throw Error('music expanded')
+      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music panel visible')
+      const firstTitle = await music.locator('#musicTitle').innerText()
+      if (!firstTitle || firstTitle === '暂未添加曲目') throw Error('configured playlist missing')
+      const coverImg = music.locator('#musicPanel .music-cover-img')
+      await coverImg.waitFor({ state: 'visible' })
+      await coverImg.evaluate((img) => img.decode())
+      if ((await music.locator('#musicList .music-item').count()) < 4)
+        throw Error('configured playlist count')
+      const pickButton = music.getByRole('button', { name: '本地试听', exact: true })
+      if ((await pickButton.count()) !== 1) throw Error('music pick button')
+      if (await music.locator('audio').count()) throw Error('audio element in DOM')
+
+      // 2. Inject a valid 0.25s silent WAV through the hidden file input.
+      const chooserPromise = music.waitForEvent('filechooser')
+      await pickButton.click()
+      const chooser = await chooserPromise
+      if (!chooser.isMultiple()) throw Error('music picker multiple')
+      await chooser.setFiles({ name: 'chime.wav', mimeType: 'audio/wav', buffer: wav })
+      await music.waitForFunction(
+        () => document.querySelector('#musicTitle')?.textContent === 'chime',
+      )
+      await music.waitForFunction(() => {
+        const audio = window.__musicAudios?.[0]
+        return audio && Number.isFinite(audio.duration) && audio.duration > 0
+      })
+      await music.waitForFunction(() => !document.querySelector('#musicSeek').disabled)
+      if (!(await music.locator('#musicArtist').innerText()).includes('本地音频'))
+        throw Error('music local artist')
+      if (!(await music.locator('#musicDuration').innerText()).includes('00:01'))
+        throw Error('music duration label')
+      if ((await music.locator('#musicList .music-item.is-current').count()) !== 1)
+        throw Error('music playlist highlight')
+      if (!(await audioState()).paused) {
+        await music.click('#musicPlay')
+        await music.waitForFunction(() => window.__musicAudios?.[0]?.paused)
+      }
+      await music.waitForFunction(
+        () => !document.querySelector('#musicToggle').classList.contains('is-playing'),
+      )
+      await music.click('#musicPlay')
+      await music.waitForFunction(
+        () => window.__musicAudios?.[0] && !window.__musicAudios[0].paused,
+      )
+      await music.locator('#musicToggle.is-playing').waitFor()
+      if ((await music.locator('#musicPlay').getAttribute('aria-label')) !== '暂停')
+        throw Error('music pause label')
+      if (await music.locator('audio').count()) throw Error('audio element inserted')
+      await music.click('#musicPlay')
+      await music.waitForFunction(() => window.__musicAudios?.[0]?.paused)
+      await music.waitForFunction(
+        () => !document.querySelector('#musicToggle').classList.contains('is-playing'),
+      )
+      if ((await music.locator('#musicPlay').getAttribute('aria-label')) !== '播放')
+        throw Error('music play label')
+
+      // 3. Seek, mute and volume controls.
+      await music.locator('#musicSeek').evaluate((el) => {
+        el.value = '50'
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const seekState = await music.evaluate(() => {
+        const audio = window.__musicAudios[0]
+        const seek = document.querySelector('#musicSeek')
+        return {
+          currentTime: audio.currentTime,
+          duration: audio.duration,
+          progress: seek.style.getPropertyValue('--progress'),
+          value: Number(seek.value),
+        }
+      })
+      if (Math.abs(seekState.currentTime - seekState.duration / 2) > 0.06)
+        throw Error('music seek time ' + seekState.currentTime)
+      if (seekState.value < 49 || parseFloat(seekState.progress) < 49)
+        throw Error('music seek progress ' + JSON.stringify(seekState))
+      await music.click('#musicMute')
+      if (!(await audioState()).muted) throw Error('music mute')
+      if ((await music.locator('#musicMute').getAttribute('aria-pressed')) !== 'true')
+        throw Error('music mute pressed')
+      await music.click('#musicMute')
+      if ((await audioState()).muted) throw Error('music unmute')
+      await music.locator('#musicVolume').evaluate((el) => {
+        el.value = '0.35'
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      if (Math.abs((await audioState()).volume - 0.35) > 0.02) throw Error('music volume')
+      if (Number(await music.locator('#musicVolume').inputValue()) !== 0.35)
+        throw Error('music volume slider')
+
+      // 4. Escape / outside click close the panel; playback survives route changes.
+      await music.click('#musicPlay')
+      await music.waitForFunction(
+        () => window.__musicAudios?.[0] && !window.__musicAudios[0].paused,
+      )
+      await music.keyboard.press('Escape')
+      if (!(await music.locator('#musicPanel').isHidden())) throw Error('music escape close')
+      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
+        throw Error('music escape expanded')
+      if ((await audioState()).paused) throw Error('music paused after escape')
+      if (
+        !(await music
+          .locator('#musicToggle')
+          .evaluate((button) => button.classList.contains('is-playing')))
+      )
+        throw Error('music toggle after escape')
+      await music.click('#musicToggle')
+      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music reopen')
+      await music.locator('.panel h2').click()
+      if (!(await music.locator('#musicPanel').isHidden())) throw Error('music outside close')
+      if ((await audioState()).paused) throw Error('music paused after outside click')
+      await music.getByText('音乐测试文章', { exact: true }).click()
+      await music.locator('#postView article').waitFor()
+      if (new URL(music.url()).hash !== '#post-501') throw Error('music article route')
+      if ((await audioState()).paused) throw Error('music paused in article')
+      if (
+        !(await music
+          .locator('#musicToggle')
+          .evaluate((button) => button.classList.contains('is-playing')))
+      )
+        throw Error('music toggle in article')
+      await music.getByText('返回首页', { exact: true }).click()
+      await music.locator('.hero').waitFor({ state: 'visible' })
+      if ((await audioState()).paused) throw Error('music paused back home')
+      if (
+        !(await music
+          .locator('#musicToggle')
+          .evaluate((button) => button.classList.contains('is-playing')))
+      )
+        throw Error('music toggle back home')
+
+      // 5. Expanded panel never causes horizontal overflow.
+      await music.click('#musicToggle')
+      await music.locator('#musicPanel').waitFor({ state: 'visible' })
+      for (const width of [320, 390, 720, 1200]) {
+        await music.setViewportSize({ width, height: 850 })
+        if (await music.locator('#musicPanel').isHidden()) throw Error('music hidden ' + width)
+        if (await music.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+          throw Error('music overflow ' + width)
+      }
+      await music.setViewportSize({ width: 1360, height: 920 })
+
+      // 6. Export with the panel open and a local track loaded: nothing leaks.
+      await music.getByText('关于', { exact: true }).first().click()
+      await music.locator('#modal').waitFor()
+      await music.evaluate(() => document.getElementById('musicToggle').click())
+      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music reopen for export')
+      const musicDownload = music.waitForEvent('download')
+      await music.getByText('导出阅读版网页', { exact: true }).click()
+      const musicExport = fs.readFileSync(await (await musicDownload).path(), 'utf8')
+      const musicExportPanel = musicExport.match(/<aside id="musicPanel"[^>]*>([\s\S]*?)<\/aside>/)
+      if (!musicExportPanel) throw Error('music panel missing from export')
+      if (musicExportPanel[1].trim()) throw Error('music panel not cleared in export')
+      if (!/\bhidden(?:="")?(?:\s|>)/.test(musicExportPanel[0]))
+        throw Error('music panel not hidden in export')
+      const musicExportToggle = musicExport.match(/<button[^>]*id="musicToggle"[^>]*>/)
+      if (!musicExportToggle) throw Error('music toggle missing from export')
+      if (/is-playing/.test(musicExportToggle[0])) throw Error('music toggle playing in export')
+      if (!/aria-expanded="false"/.test(musicExportToggle[0]))
+        throw Error('music toggle expanded in export')
+      if (musicExport.includes('blob:')) throw Error('export still contains a blob URL')
+      if ((await audioState()).paused) throw Error('music paused by export')
+    } finally {
+      await musicContext.close()
     }
     if (errors.length) throw errors[0]
     console.log('Blog smoke tests passed')

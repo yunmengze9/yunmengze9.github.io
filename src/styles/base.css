@@ -33,13 +33,14 @@ body {
 body::before {
   content: '';
   position: fixed;
-  inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 52% 54% at 16% 0%, #315bdb34, transparent),
-    radial-gradient(ellipse 55% 72% at 94% 12%, #932ac523, transparent),
-    linear-gradient(180deg, #05082136, #05082142 58%, #04062083 100%),
-    url(../assets/vegas-strip.jpg) center center/100% 100% no-repeat;
+    radial-gradient(ellipse at 15% 5%, #305ff474, transparent 49%),
+    radial-gradient(ellipse at 98% 55%, #865bea55, transparent 51%),
+    linear-gradient(#080f35ba, #0d1742cc 50%, #070e28ed),
+    url(../assets/vegas-strip.jpg) center/cover no-repeat;
+  filter: blur(14px);
+  inset: -32px;
 }
 main {
   width: min(1160px, 92%);
@@ -161,27 +162,9 @@ header.glass {
   letter-spacing: -0.7px;
   max-width: 34%;
 }
-.brand svg {
-  width: 32px;
-  height: 32px;
+.brand img {
   flex: none;
-  border-radius: 10px;
-  box-shadow: 0 0 16px #618dff30;
-}
-.brand rect:first-child {
-  rx: 9px;
-  fill: #070e2dcc;
-  stroke: #8bd7ff91;
-  stroke-width: 1px;
-}
-.brand path {
-  stroke: #91eaff;
-}
-.brand rect:nth-child(3) {
-  fill: #fe88dc;
-}
-.brand rect:last-child {
-  fill: #828aff;
+  filter: drop-shadow(0 1px 4px #10164466);
 }
 nav {
   position: absolute;

@@ -84,7 +84,7 @@
     max-width: 53%;
     gap: 8px;
   }
-  .brand svg {
+  .brand img {
     width: 28px;
     height: 28px;
   }
@@ -179,6 +179,10 @@
     padding: 18px 18px 20px;
     background-color: #0e132eaa;
   }
+  .post.has-thumb .arrow {
+    top: 26px;
+    right: 26px;
+  }
   .list .post.glass {
     padding: 14px 16px;
   }
@@ -193,6 +197,14 @@
   .list .meta {
     font-size: 11.5px;
     gap: 6px;
+  }
+  .list .post.glass.has-thumb {
+    gap: 12px;
+  }
+  .list .post.has-thumb .post-thumb {
+    width: 84px;
+    height: 58px;
+    border-radius: 10px;
   }
   dialog {
     padding: 18px;
@@ -274,6 +286,23 @@
   .article-missing h1 {
     font-size: clamp(23px, 6.8vw, 30px);
   }
+  #musicPanel {
+    top: 122px;
+    left: 3.5%;
+    right: 3.5%;
+    width: auto;
+    padding: 16px;
+    border-radius: 21px;
+  }
+  .music-head {
+    gap: 11px;
+  }
+  .music-title {
+    font-size: 14px;
+  }
+  .music-list {
+    max-height: 160px;
+  }
 }
 @media (max-width: 360px) {
   .brand {
@@ -295,6 +324,38 @@
   .article-actions {
     gap: 4px;
   }
+  #musicPanel {
+    padding: 14px;
+  }
+  .music-head {
+    gap: 10px;
+    padding-right: 26px;
+  }
+  .music-close {
+    top: -4px;
+    right: -4px;
+    width: 28px;
+    height: 28px;
+  }
+  .music-controls {
+    gap: 5px;
+  }
+  .music-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .music-play {
+    width: 36px;
+    height: 36px;
+  }
+  .music-volume {
+    min-width: 38px;
+    max-width: 64px;
+  }
+  .music-item {
+    gap: 7px;
+    padding: 6px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   button,
@@ -310,6 +371,18 @@
   a.pager-card.glass:focus-visible {
     transform: none;
   }
+  .post-thumb img {
+    transition: none;
+  }
+  .post.has-thumb:hover .post-thumb img,
+  .post.has-thumb:focus-visible .post-thumb img {
+    transform: none;
+  }
+  #musicToggle.is-playing::after,
+  .music-panel.is-playing .music-cover-fallback,
+  .music-panel:not([hidden]) {
+    animation: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass,
@@ -320,5 +393,14 @@
   .switch.glass {
     background-color: #101632;
     backdrop-filter: none;
+  }
+  .post.has-thumb .arrow {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  #musicPanel {
+    background: #101632;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }

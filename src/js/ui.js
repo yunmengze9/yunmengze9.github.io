@@ -2,16 +2,84 @@ import { esc } from './format.js'
 const $ = (id) => document.getElementById(id)
 const modal = $('modal')
 function setupGlass() {
-  const glassLight = matchMedia(
-    '(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)',
-  )
-  $('posts').addEventListener('pointermove', (e) => {
-    const card = e.target.closest('.post')
-    if (!card || !glassLight.matches) return
-    const bounds = card.getBoundingClientRect()
-    card.style.setProperty('--shine-x', e.clientX - bounds.left + 'px')
-    card.style.setProperty('--shine-y', e.clientY - bounds.top + 'px')
+  const motion = matchMedia('(prefers-reduced-motion:no-preference)')
+  const nav = document.querySelector('header nav')
+  const groups = [nav, $('filters'), document.querySelector('.switch')]
+  function sync() {
+    for (const group of groups) {
+      const selected =
+        group === nav && modal.open
+          ? group.querySelector('.current-dialog') || group.querySelector('.active')
+          : group.querySelector('.active,[aria-pressed=true]')
+      if (!group.offsetWidth) continue
+      group.style.setProperty('--width', (selected?.offsetWidth || 0) + 'px')
+      if (!selected) continue
+      const left = selected.offsetLeft + 'px'
+      const previous = group.style.getPropertyValue('--left')
+      group.style.setProperty('--left', left)
+      if (
+        motion.matches &&
+        previous &&
+        previous !== left &&
+        'pseudoElement' in KeyframeEffect.prototype
+      ) {
+        group.animate(
+          [
+            { scale: '1' },
+            { scale: '1.19 .88', offset: 0.24 },
+            { scale: '.95 1.06' },
+            { scale: '1' },
+          ],
+          { pseudoElement: '::before', duration: 460, easing: 'ease-out' },
+        )
+      }
+    }
+  }
+  const observer = new ResizeObserver(sync)
+  for (const group of groups) observer.observe(group)
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-action]')
+    if (!target) return
+    if (modal.open) {
+      for (const button of nav.children)
+        button.classList.toggle('current-dialog', button.dataset.action === target.dataset.action)
+    }
+    sync()
   })
+  modal.addEventListener('close', () => {
+    nav.querySelector('.current-dialog')?.classList.remove('current-dialog')
+    sync()
+  })
+  window.addEventListener('hashchange', sync)
+  const controls = 'button:not(:disabled),.post,.archive,.pager-card'
+  function shine(e) {
+    const el = e.target.closest(controls)
+    if (!el || !motion.matches) return
+    const rect = el.getBoundingClientRect()
+    el.style.setProperty('--shine-x', e.clientX - rect.left + 'px')
+    el.style.setProperty('--shine-y', e.clientY - rect.top + 'px')
+    return el
+  }
+  document.addEventListener('pointermove', shine, { passive: true })
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!e.isPrimary || e.button !== 0) return
+      const el = shine(e)
+      if (!el) return
+      const compact = el.offsetWidth < 240
+      el.animate(
+        [
+          { scale: '1' },
+          { scale: compact ? '.93 .89' : '.99 .975' },
+          { scale: compact ? '1.035 1.06' : '1.005 1.01' },
+          { scale: '1' },
+        ],
+        { duration: 420, easing: 'ease-out' },
+      )
+    },
+    { passive: true },
+  )
 }
 function show(title, html) {
   modal.innerHTML =

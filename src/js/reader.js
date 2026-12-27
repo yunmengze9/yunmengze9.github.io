@@ -1,6 +1,6 @@
 import { data, reader, cats, visible } from './store.js'
 import { $, show, postList, date } from './ui.js'
-import { esc, note, stripImages, summary } from './format.js'
+import { esc, note, stripImages, summary, firstImage } from './format.js'
 let filter = '全部'
 let copyTimer
 const hero = document.querySelector('.hero')
@@ -21,7 +21,6 @@ const meta = (p) =>
   date(p) +
   '</div>'
 function render() {
-  $('name').textContent = data.name
   $('brand').textContent = data.name + "'s Blog"
   $('bio').textContent = data.bio
   $('footer').textContent = '© ' + new Date().getFullYear() + ' ' + data.name
@@ -41,18 +40,28 @@ function render() {
   $('posts').innerHTML =
     visible()
       .filter((p) => filter === '全部' || p.cat === filter)
-      .map(
-        (p) =>
-          '<a class="post glass" href="#post-' +
+      .map((p) => {
+        const thumb = firstImage(p.body, p.images)
+        return (
+          '<a class="post glass' +
+          (thumb ? ' has-thumb' : '') +
+          '" href="#post-' +
           p.id +
-          '"><div>' +
+          '">' +
+          (thumb
+            ? '<div class="post-thumb"><img src="' +
+              thumb.src +
+              '" alt="" loading="lazy" decoding="async"></div>'
+            : '') +
+          '<div>' +
           meta(p) +
           '<h3>' +
           esc(p.title) +
           '</h3><p class="summary">' +
           esc(summary(p.body)) +
-          '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a>',
-      )
+          '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a>'
+        )
+      })
       .join('') || '<p class="empty">这里还没有文章</p>'
 }
 function choose(c) {

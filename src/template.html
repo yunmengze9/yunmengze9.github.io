@@ -24,19 +24,7 @@
     <main>
       <header class="glass">
         <button class="brand" data-action="home">
-          <svg viewBox="0 0 32 32" style="stroke: none">
-            <rect x="1" y="1" width="30" height="30" rx="9" fill="#070e2d" stroke="#8bd7ff" />
-            <path
-              d="M8 11l6 5-6 5"
-              fill="none"
-              stroke="#91eaff"
-              stroke-width="2.4"
-              stroke-linecap="square"
-              stroke-linejoin="miter"
-            />
-            <rect x="16" y="19" width="8" height="2.4" fill="#fe88dc" />
-            <rect x="24" y="6" width="3" height="3" fill="#828aff" />
-          </svg>
+          <img src="{{avatar}}" width="32" height="32" alt="" />
           <span id="brand"></span>
         </button>
         <nav>
@@ -51,6 +39,20 @@
               <path d="m16 16 5 5" />
             </svg>
           </button>
+          <button
+            id="musicToggle"
+            class="circle"
+            aria-label="音乐播放器"
+            aria-expanded="false"
+            aria-controls="musicPanel"
+            data-action="toggleMusic"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M9 18V5l10-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="16" cy="16" r="3" />
+            </svg>
+          </button>
           <button id="write" class="pill primary" data-action="edit">
             <svg viewBox="0 0 24 24">
               <path d="M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1zM15 5l4 4" />
@@ -59,6 +61,7 @@
           </button>
         </div>
       </header>
+      <aside id="musicPanel" class="music-panel glass" hidden aria-label="音乐播放器"></aside>
       <section class="hero">
         <div class="intro">
           <div class="eyebrow">
@@ -69,10 +72,7 @@
             <b>×</b>
             Racing
           </div>
-          <h1>
-            你好，我是
-            <span id="name"></span>
-          </h1>
+          <h1>欢迎</h1>
           <p class="bio" id="bio"></p>
           <button class="more" data-action="about">
             关于我
