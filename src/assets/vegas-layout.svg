@@ -4,6 +4,9 @@
   <!-- Local masks follow the original artwork at its native resolution. -->
   <defs>
     <filter id="soft-edge"><feGaussianBlur stdDeviation="1.5"/></filter>
+    <mask id="haruka" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="724">
+      <path fill="white" filter="url(#soft-edge)" d="M175 -10H610V734H86L82 563 121 484 148 420 171 367 176 327 154 269 151 229 129 181 105 135Z"/>
+    </mask>
     <mask id="flight-head" maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="290">
       <path fill="white" filter="url(#soft-edge)" d="M122 -10H458L452 15 344 62 333 91 321 122 302 146 277 149 251 159 230 206 203 214 143 215 134 201 140 154 134 132 117 94Z"/>
     </mask>
@@ -11,6 +14,9 @@
       <path fill="white" filter="url(#soft-edge)" d="M8 239L70 139 127 117 140 155 199 146 259 143 274 156 308 131 371 140 423 148 488 158 550 171 611 153 636 235 644 262 539 292 325 280 192 283 5 255Z"/>
     </mask>
   </defs>
+  <g transform="translate(1572 0)">
+    <image href="haruka-20th.webp" width="600" height="724" preserveAspectRatio="none" mask="url(#haruka)"/>
+  </g>
   <g transform="translate(846 0)">
     <image href="xi-flight.webp" width="535" height="290" mask="url(#flight-head)"/>
   </g>
