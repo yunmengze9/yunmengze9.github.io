@@ -37,10 +37,13 @@ function artwork() {
 }
 
 const template = source('template.html')
-for (const marker of ['/* styles */', '/* application */', '{{hero}}']) {
+for (const marker of ['/* styles */', '/* application */', '{{hero}}', '{{favicon}}']) {
   if (template.split(marker).length !== 2) throw Error('模板应包含唯一的构建入口 ' + marker)
 }
+const brand = template.match(/<button class="brand"[^>]*>\s*(<svg[\s\S]*?<\/svg>)/)[1]
+const icon = brand.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
 const editor = template
+  .replace('{{favicon}}', 'data:image/svg+xml;base64,' + Buffer.from(icon).toString('base64'))
   .replace('/* styles */', () => bundle('styles/main.css'))
   .replace('/* application */', () => bundle('js/main.js'))
   .replace('{{hero}}', artwork)

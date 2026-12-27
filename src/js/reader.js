@@ -16,7 +16,6 @@ const meta = (p) =>
   date(p) +
   '</div>'
 function render() {
-  document.title = data.name + ' 的博客'
   $('name').textContent = data.name
   $('brand').textContent = data.name + "'s Blog"
   $('bio').textContent = data.bio

@@ -5,6 +5,7 @@
     "build": "node scripts/build.cjs",
     "build:reader": "node scripts/build.cjs --reader",
     "verify": "node scripts/verify-reader.cjs",
+    "deploy": "node scripts/publish.cjs",
     "test": "npm run build && npm run verify && node tests/blog.cjs",
     "format": "prettier --write src scripts tests package.json"
   },

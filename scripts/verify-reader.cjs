@@ -10,12 +10,15 @@ function readPublished(html) {
     throw Error('阅读版缺少公开数据或包含草稿')
   return snapshot
 }
-module.exports = { readPublished }
+function verifyFiles(site) {
+  const files = fs.readdirSync(site).sort()
+  if (files.join('|') !== 'index.html|preview.jpg')
+    throw Error('site/ 应只包含阅读版 index.html 和分享缩略图 preview.jpg')
+}
+module.exports = { readPublished, verifyFiles }
 if (require.main === module) {
   const site = path.resolve(__dirname, '../site')
-  const files = fs.readdirSync(site)
-  if (files.length !== 1 || files[0] !== 'index.html')
-    throw Error('site/ 应只包含阅读版 index.html')
+  verifyFiles(site)
   const snapshot = readPublished(fs.readFileSync(path.join(site, 'index.html'), 'utf8'))
   console.log('阅读版检查通过，公开文章', snapshot.posts.length)
 }
