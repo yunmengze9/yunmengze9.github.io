@@ -1,14 +1,7 @@
-import { data, cats, persist } from './store.js'
+import { data, cats, templates, persist } from './store.js'
 import { $, modal, show, postList } from './ui.js'
 import { choose, filter } from './reader.js'
 import { note } from './format.js'
-const templates = [
-  ['开发板与环境', '问题现象', '排查过程', '关键代码', '验证结果'],
-  ['项目目标', '材料与工具', '实现过程', '遇到的问题', '成品与复盘'],
-  ['要解决的问题', '核心概念', '推导与例题', '易错点', '自测'],
-  ['使用场景', '输入与提示词', '操作步骤', '结果核对', '局限与改进'],
-  ['当时的场景', '一个细节', '现在的想法'],
-]
 function save(next) {
   try {
     persist(next)
@@ -76,7 +69,7 @@ function edit(id) {
     area.focus()
   }
   $('outline').onclick = () => {
-    const sections = templates[cats.indexOf($('cat').value)]
+    const sections = templates[$('cat').value]
     area.value +=
       (area.value ? '\n\n' : '一句话概括这篇文章。\n\n') +
       sections.map((s) => '## ' + s + '\n').join('\n\n')

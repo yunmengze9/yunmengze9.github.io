@@ -40,7 +40,10 @@ const fs = require('fs'),
     }
     await p.setViewportSize({ width: 390, height: 850 })
     const click = (t) => p.getByText(t, { exact: true }).first().click()
-    for (const category of ['嵌入式开发', '项目实战', '学习笔记', 'AI 与工具', '生活随笔']) {
+    const categories = ['学习笔记', '项目开发', '日常生活', '兴趣分享']
+    const filters = await p.locator('#filters button').allTextContents()
+    if (filters.join() !== ['全部', ...categories].join()) throw Error('category order')
+    for (const category of categories) {
       await p.locator('#filters button').getByText(category, { exact: true }).click()
       if (!(await p.locator('.post, .empty').count())) throw Error(category)
       await click('归档')
@@ -97,21 +100,27 @@ const fs = require('fs'),
           name: 'Old',
           bio: 'test',
           about: 'test',
-          posts: ['技术', '生活', '随笔'].map((cat, id) => ({
-            cat,
-            id,
-            body: 'legacy',
-            date: '2025-01-01',
-            title: 'test' + id,
-            draft: id === 2,
-          })),
+          posts: ['技术', '生活', '随笔', '嵌入式开发', '项目实战', 'AI 与工具', '生活随笔'].map(
+            (cat, id) => ({
+              cat,
+              id,
+              body: 'legacy',
+              date: '2025-01-01',
+              title: 'test' + id,
+              draft: id === 2,
+            }),
+          ),
         }),
       ),
     )
     await p.reload()
     for (const [title, cat] of [
-      ['test0', '项目实战'],
-      ['test1', '生活随笔'],
+      ['test0', '项目开发'],
+      ['test1', '日常生活'],
+      ['test3', '项目开发'],
+      ['test4', '项目开发'],
+      ['test5', '学习笔记'],
+      ['test6', '日常生活'],
     ]) {
       if ((await p.locator('.post').filter({ hasText: title }).locator('.tag').innerText()) !== cat)
         throw Error('migration')
@@ -119,7 +128,7 @@ const fs = require('fs'),
     await click('写文章')
     await click('草稿箱（1）')
     await p.locator('.archive').click()
-    if ((await p.inputValue('#body')) !== 'legacy' || (await p.inputValue('#cat')) !== '生活随笔')
+    if ((await p.inputValue('#body')) !== 'legacy' || (await p.inputValue('#cat')) !== '日常生活')
       throw Error('draft')
     await p.goto(url.pathToFileURL(process.cwd() + '/site/index.html').href)
     await checkHero()

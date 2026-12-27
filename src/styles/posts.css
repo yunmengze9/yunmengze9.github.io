@@ -106,9 +106,6 @@ h2 {
 .tag[data-category='3'] {
   --tone: 198, 170, 255;
 }
-.tag[data-category='4'] {
-  --tone: 116, 242, 205;
-}
 h3 {
   font-size: 18px;
   line-height: 1.5;
