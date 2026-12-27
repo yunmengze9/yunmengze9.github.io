@@ -850,6 +850,28 @@ article.note {
 .note ul {
   padding-left: 22px;
 }
+.note img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 10px;
+}
+.note-figure {
+  margin: 18px 0;
+  text-align: center;
+}
+.note-figure img {
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px #01041e45;
+}
+.note-figure figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
 #editor .tools {
   margin: 8px 0;
 }
@@ -1250,17 +1272,48 @@ article.note {
 
   // src/js/format.js
   var esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-  function note(body) {
+  var dataImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+  var imageSyntax = new RegExp(
+    "!\\[([^\\]]*)\\]\\((" + dataImage.source.slice(1, -1) + "|img:[\\w-]+)\\)",
+    "g"
+  );
+  var blockImage = new RegExp("^\\s*" + imageSyntax.source + "\\s*$");
+  var isImageData = (value) => typeof value === "string" && dataImage.test(value);
+  function note(body, images = {}) {
     const lines = body.split("\n"), html = [];
-    const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    const source = (target) => {
+      if (!target.startsWith("img:")) return isImageData(target) ? target : "";
+      const value = images[target.slice(4)];
+      return isImageData(value) ? value : "";
+    };
+    const figure = (alt, target) => {
+      const src = source(target);
+      if (!src) return "";
+      const caption = alt.trim();
+      return '<figure class="note-figure"><img src="' + src + '" alt="' + esc(alt) + '" loading="lazy">' + (caption ? "<figcaption>" + esc(caption) + "</figcaption>" : "") + "</figure>";
+    };
+    const inline = (s) => {
+      const kept = [];
+      const hold = (markup) => "\0" + (kept.push(markup) - 1) + "\0";
+      let text = s.replace(/`([^`]+)`/g, (_, code) => hold("<code>" + esc(code) + "</code>"));
+      text = text.replace(imageSyntax, (_, alt, target) => {
+        const src = source(target);
+        return hold(src ? '<img src="' + src + '" alt="' + esc(alt) + '" loading="lazy">' : esc(alt));
+      });
+      text = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      return text.replace(/\u0000(\d+)\u0000/g, (_, index) => kept[Number(index)]);
+    };
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i], fence = line.match(/^(```|~~~)(.*)$/);
+      const line = lines[i], picture = line.match(blockImage), fence = line.match(/^(```|~~~)(.*)$/);
       if (fence) {
         const block = [];
         while (++i < lines.length && lines[i].trim() !== fence[1]) block.push(lines[i]);
         html.push(
           "<pre>" + (fence[2] ? "<small>" + esc(fence[2]) + "</small>" : "") + esc(block.join("\n")) + "</pre>"
         );
+      } else if (picture) {
+        const markup = figure(picture[1], picture[2]);
+        if (markup) html.push(markup);
       } else if (/^#{1,3} /.test(line)) html.push("<h3>" + inline(line.replace(/^#+ /, "")) + "</h3>");
       else if (line.startsWith("- ")) {
         html.push("<ul>");
@@ -1308,6 +1361,7 @@ article.note {
     $("listView").setAttribute("aria-pressed", String(list));
   }
   var meta = (p) => '<div class="meta"><span class="tag" data-category="' + cats.indexOf(p.cat) + '">' + esc(p.cat) + "</span>" + date(p) + "</div>";
+  var summary = (body) => (body.split("\n").find((line) => line.trim() && !/^\s*!\[[^\]]*\]\(/.test(line)) || "").replace(/^#+ /, "").slice(0, 100);
   function render() {
     $("name").textContent = data.name;
     $("brand").textContent = data.name + "'s Blog";
@@ -1318,7 +1372,7 @@ article.note {
       (c) => '<button aria-pressed="' + (filter === c) + '" class="' + (filter === c ? "active" : "") + '" data-action="choose">' + c + "</button>"
     ).join("");
     $("posts").innerHTML = visible().filter((p) => filter === "全部" || p.cat === filter).map(
-      (p) => '<button class="post glass" data-action="readPost" data-id="' + p.id + '"><div>' + meta(p) + "<h3>" + esc(p.title) + '</h3><p class="summary">' + esc(p.body.split("\n")[0].replace(/^#+ /, "").slice(0, 100)) + '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></button>'
+      (p) => '<button class="post glass" data-action="readPost" data-id="' + p.id + '"><div>' + meta(p) + "<h3>" + esc(p.title) + '</h3><p class="summary">' + esc(summary(p.body)) + '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></button>'
     ).join("") || '<p class="empty">这里还没有文章</p>';
   }
   function choose(c) {
@@ -1359,7 +1413,7 @@ article.note {
     const p = data.posts.find((p2) => p2.id === id);
     show(
       p.title,
-      meta(p) + note(p.body) + (reader ? "" : '<button class="pill" data-action="edit" data-id="' + id + '">编辑文章</button>')
+      meta(p) + note(p.body, p.images) + (reader ? "" : '<button class="pill" data-action="edit" data-id="' + id + '">编辑文章</button>')
     );
   }
   function about() {
@@ -1369,12 +1423,94 @@ article.note {
     );
   }
 
+  // src/js/image.js
+  var ACCEPTED = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  var MAX_INPUT_BYTES = 30 * 1024 * 1024;
+  var MAX_WIDTH = 1600;
+  var MAX_HEIGHT = 8e3;
+  var TARGET_BYTES = 700 * 1024;
+  var HARD_LIMIT_BYTES = 1.5 * 1024 * 1024;
+  var readDataUrl = (blob) => new Promise((resolve, reject) => {
+    const reader2 = new FileReader();
+    reader2.onload = () => resolve(reader2.result);
+    reader2.onerror = () => reject(new Error("无法读取图片，请重试。"));
+    reader2.readAsDataURL(blob);
+  });
+  function load(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("浏览器无法读取这张图片，请换成 PNG、JPEG、WebP 或 GIF 格式。"));
+      };
+      img.src = url;
+    });
+  }
+  var toBlob = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  function render2(img, scale) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("图片压缩失败，请重试或换一张图片。");
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+  async function encode(canvas, quality) {
+    const webp = await toBlob(canvas, "image/webp", quality);
+    if (webp && webp.type === "image/webp") return webp;
+    const flat = document.createElement("canvas");
+    flat.width = canvas.width;
+    flat.height = canvas.height;
+    const context = flat.getContext("2d");
+    if (!context) throw new Error("图片压缩失败，请重试或换一张图片。");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, flat.width, flat.height);
+    context.drawImage(canvas, 0, 0);
+    const jpeg = await toBlob(flat, "image/jpeg", quality);
+    if (!jpeg) throw new Error("图片压缩失败，请重试或换一张图片。");
+    return jpeg;
+  }
+  async function prepareImage(file) {
+    if (!ACCEPTED.includes(file.type)) throw new Error("只支持 PNG、JPEG、WebP 或 GIF 图片。");
+    if (file.size > MAX_INPUT_BYTES) throw new Error("图片文件过大（超过 30 MB），请先压缩后再插入。");
+    if (file.type === "image/gif") {
+      if (file.size > HARD_LIMIT_BYTES) throw new Error("GIF 图片超过 1.5 MB，请压缩后再插入。");
+      return { dataUrl: await readDataUrl(file), bytes: file.size };
+    }
+    const img = await load(file);
+    if (!img.naturalWidth || !img.naturalHeight)
+      throw new Error("浏览器无法读取这张图片，请换一张图片。");
+    const fit = Math.min(1, MAX_WIDTH / img.naturalWidth, MAX_HEIGHT / img.naturalHeight);
+    let best = null;
+    for (const [scale, quality] of [
+      [fit, 0.9],
+      [fit, 0.78],
+      [fit * 0.8, 0.78],
+      [fit * 0.6, 0.72]
+    ]) {
+      const blob = await encode(render2(img, scale), quality);
+      if (!best || blob.size < best.size) best = blob;
+      if (blob.size <= TARGET_BYTES) break;
+    }
+    if (!best || best.size > HARD_LIMIT_BYTES)
+      throw new Error("图片处理后仍然过大，请换一张更小的图片。");
+    return { dataUrl: await readDataUrl(best), bytes: best.size };
+  }
+
   // src/js/editor.js
   function save(next) {
     try {
       persist(next);
     } catch {
-      alert("无法保存，请检查浏览器存储权限或剩余空间。");
+      alert("无法保存，请检查浏览器存储权限或剩余空间（插图较多时可能超出本地存储上限）。");
       return;
     }
     modal.close();
@@ -1412,18 +1548,26 @@ article.note {
     const today = /* @__PURE__ */ new Date();
     show(
       p ? "编辑文章" : "写文章",
-      '<form id="editor"><input id="title" placeholder="文章标题" required maxlength="100"><div class="row"><select aria-label="分类" id="cat">' + cats.map((c) => "<option>" + c + "</option>").join("") + '</select><input aria-label="日期" type="date" required id="date"></div><textarea id="body" rows="9" placeholder="写下此刻的想法，第一行会作为摘要…" required></textarea><small>内容仅保存在当前浏览器。导出阅读版可分享已发布文章。</small><div class="tools"><button class="pill primary">' + (p && !p.draft ? "更新文章" : "发布文章") + '</button><button class="pill" value="draft">' + (p && !p.draft ? "转为草稿" : "存草稿") + "</button>" + (p ? '<button class="danger" type="button" id="remove">删除</button>' : "") + '</div></form><div class="tools"><button class="pill" data-action="drafts">草稿箱（' + data.posts.filter((p2) => p2.draft).length + '）</button><button class="pill" data-action="download">导出阅读版网页</button></div>'
+      '<form id="editor"><input id="title" placeholder="文章标题" required maxlength="100"><div class="row"><select aria-label="分类" id="cat">' + cats.map((c) => "<option>" + c + "</option>").join("") + '</select><input aria-label="日期" type="date" required id="date"></div><textarea id="body" rows="9" placeholder="写下此刻的想法，第一行会作为摘要…" required></textarea><small>内容仅保存在当前浏览器，插图会压缩后嵌入文章。导出阅读版可分享已发布文章。</small><div class="tools"><button class="pill primary">' + (p && !p.draft ? "更新文章" : "发布文章") + '</button><button class="pill" value="draft">' + (p && !p.draft ? "转为草稿" : "存草稿") + "</button>" + (p ? '<button class="danger" type="button" id="remove">删除</button>' : "") + '</div></form><div class="tools"><button class="pill" data-action="drafts">草稿箱（' + data.posts.filter((p2) => p2.draft).length + '）</button><button class="pill" data-action="download">导出阅读版网页</button></div>'
     );
     $("title").value = p?.title || "";
     $("body").value = p?.body || "";
     $("cat").value = p?.cat || (filter === "全部" ? cats[0] : filter);
     const area = $("body");
+    const images = { ...p?.images || {} };
     area.insertAdjacentHTML(
       "beforebegin",
-      '<div class="tools"><button type="button" class="pill" id="outline">插入栏目模板</button><button type="button" class="pill" id="snippet">代码块</button><button type="button" class="pill" id="toggle">预览</button></div><div id="preview" hidden></div>'
+      '<div class="tools"><button type="button" class="pill" id="outline">插入栏目模板</button><button type="button" class="pill" id="snippet">代码块</button><button type="button" class="pill" id="image" title="方括号里的文字会显示为图片说明">插入图片</button><button type="button" class="pill" id="toggle">预览</button></div><div id="preview" hidden></div>'
     );
     function insert(text) {
       area.setRangeText(text, area.selectionStart, area.selectionEnd, "end");
+      area.focus();
+    }
+    function insertBlock(text) {
+      const start = area.selectionStart, end = area.selectionEnd, before = area.value.slice(0, start), after = area.value.slice(end);
+      const lead = before && !before.endsWith("\n\n") ? before.endsWith("\n") ? "\n" : "\n\n" : "";
+      const tail = after && !after.startsWith("\n\n") ? after.startsWith("\n") ? "\n" : "\n\n" : "";
+      area.setRangeText(lead + text + tail, start, end, "end");
       area.focus();
     }
     $("outline").onclick = () => {
@@ -1436,12 +1580,46 @@ article.note {
       insert("\n~~~\n" + code + "\n~~~\n");
       if (!code) area.selectionEnd = area.selectionStart = area.selectionEnd - 5;
     };
+    $("image").onclick = () => {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = ACCEPTED.join(",");
+      picker.multiple = true;
+      picker.onchange = async () => {
+        const files = [...picker.files];
+        if (!files.length) return;
+        const button = $("image");
+        button.disabled = true;
+        button.textContent = "正在处理图片…";
+        try {
+          for (const file of files) {
+            try {
+              const { dataUrl } = await prepareImage(file);
+              if (!area.isConnected) return;
+              let imageId = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+              while (images[imageId])
+                imageId = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+              images[imageId] = dataUrl;
+              insertBlock("![](img:" + imageId + ")");
+            } catch (error) {
+              alert(file.name + "：" + (error?.message || "无法读取图片。"));
+            }
+          }
+        } finally {
+          if (button.isConnected) {
+            button.disabled = area.hidden;
+            button.textContent = "插入图片";
+          }
+        }
+      };
+      picker.click();
+    };
     $("toggle").onclick = () => {
       area.hidden = !area.hidden;
       $("preview").hidden = !area.hidden;
-      $("preview").innerHTML = note(area.value || "尚未输入正文");
+      $("preview").innerHTML = note(area.value || "尚未输入正文", images);
       $("toggle").textContent = area.hidden ? "继续编辑" : "预览";
-      $("outline").disabled = $("snippet").disabled = area.hidden;
+      $("outline").disabled = $("snippet").disabled = $("image").disabled = area.hidden;
     };
     area.oninvalid = () => {
       if (area.hidden) $("toggle").click();
@@ -1454,13 +1632,18 @@ article.note {
       };
     $("editor").onsubmit = (e) => {
       e.preventDefault();
+      const body = $("body").value.trim();
+      const used = {};
+      for (const [, imageId] of body.matchAll(/!\[[^\]]*\]\(img:([\w-]+)\)/g))
+        if (images[imageId]) used[imageId] = images[imageId];
       const post = {
         id: id ?? Date.now(),
         title: $("title").value.trim(),
-        body: $("body").value.trim(),
+        body,
         date: $("date").value,
         cat: $("cat").value,
-        draft: e.submitter?.value === "draft"
+        draft: e.submitter?.value === "draft",
+        ...Object.keys(used).length ? { images: used } : {}
       };
       if (!post.title || !post.body) return alert("请填写标题和正文");
       save({ ...data, posts: [post, ...rest] });
@@ -1479,13 +1662,29 @@ article.note {
         if (![name, bio, about2].every((v) => typeof v === "string") || !Array.isArray(posts))
           throw Error();
         const ids = /* @__PURE__ */ new Set();
-        const clean = posts.map(({ id, title, body, date: date2, cat, draft }) => {
+        const clean = posts.map(({ id, title, body, date: date2, cat, draft, images }) => {
           if (!Number.isSafeInteger(id) || ids.has(id) || ![title, body, date2, cat].every((v) => typeof v === "string") || !/^\d{4}-\d\d-\d\d$/.test(date2))
             throw Error();
           ids.add(id);
           if (Object.hasOwn(legacy, cat)) cat = legacy[cat];
           if (!cats.includes(cat)) throw Error();
-          return { id, title, body, date: date2, cat, draft: !!draft };
+          const kept = {};
+          if (images !== void 0) {
+            if (!images || typeof images !== "object" || Array.isArray(images)) throw Error();
+            for (const [name2, value] of Object.entries(images)) {
+              if (!/^[A-Za-z0-9][\w-]*$/.test(name2) || !isImageData(value)) throw Error();
+              kept[name2] = value;
+            }
+          }
+          return {
+            id,
+            title,
+            body,
+            date: date2,
+            cat,
+            draft: !!draft,
+            ...Object.keys(kept).length ? { images: kept } : {}
+          };
         });
         if (localStorage.getItem(key))
           return alert("当前浏览器已有博客数据，为避免覆盖，已取消导入。");
