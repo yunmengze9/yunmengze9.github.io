@@ -111,29 +111,6 @@ dialog,
   backdrop-filter: blur(23px) saturate(152%);
   -webkit-backdrop-filter: blur(23px) saturate(152%);
 }
-.glass::after,
-dialog::after,
-.filters::after,
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    #dffbff80,
-    #9be0ff12 20%,
-    transparent 37%,
-    #e8eaff17 65%,
-    #ffb4eb5c
-  );
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-}
 header,
 .row,
 nav,

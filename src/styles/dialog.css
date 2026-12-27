@@ -14,9 +14,6 @@ dialog {
     var(--glint),
     0 24px 100px #010212b0;
 }
-dialog::after {
-  display: none;
-}
 dialog::backdrop {
   background: #02031791;
   backdrop-filter: blur(9px);

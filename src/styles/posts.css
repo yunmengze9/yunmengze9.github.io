@@ -228,13 +228,6 @@ h3 {
   .post.glass:hover::before {
     opacity: 1;
   }
-  .post.glass:hover::after {
-    background: radial-gradient(
-      195px circle at var(--shine-x, 50%) var(--shine-y, 0%),
-      #e0fbffcf,
-      transparent
-    );
-  }
 }
 #posts.list {
   grid-template-columns: 1fr;

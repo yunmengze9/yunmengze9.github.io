@@ -12,11 +12,15 @@ function setupGlass() {
           ? group.querySelector('.current-dialog') || group.querySelector('.active')
           : group.querySelector('.active,[aria-pressed=true]')
       if (!group.offsetWidth) continue
-      group.style.setProperty('--width', (selected?.offsetWidth || 0) + 'px')
-      if (!selected) continue
+      if (!selected) {
+        group.classList.remove('has-selection')
+        continue
+      }
+      group.style.setProperty('--width', selected.offsetWidth + 'px')
       const left = selected.offsetLeft + 'px'
       const previous = group.style.getPropertyValue('--left')
       group.style.setProperty('--left', left)
+      group.classList.add('has-selection')
       if (
         motion.matches &&
         previous &&
@@ -35,6 +39,10 @@ function setupGlass() {
       }
     }
   }
+  for (const group of [nav, $('filters')]) {
+    if (group.offsetWidth) group.querySelector('.active')?.classList.add('initial-selection')
+  }
+  sync()
   const observer = new ResizeObserver(sync)
   for (const group of groups) observer.observe(group)
   document.addEventListener('click', (e) => {

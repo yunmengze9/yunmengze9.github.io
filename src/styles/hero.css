@@ -15,10 +15,6 @@
     -5px 0 32px #377aff15,
     8px 0 30px #ec42e21a;
 }
-.hero::after {
-  inset: 0;
-  box-shadow: inset 0 1px 1px #fff3;
-}
 .art {
   position: absolute;
   inset: 0 0 0 auto;

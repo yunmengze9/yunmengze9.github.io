@@ -38,7 +38,7 @@ header.glass,
 .filters,
 .switch.glass {
   background: linear-gradient(122deg, #cbebff1c, transparent 50%, #d8baff12), #19295882;
-  border-color: #caddff33;
+  border-color: #caddff47;
 }
 header.glass {
   border-radius: 36px;
@@ -184,7 +184,8 @@ header nav,
 .switch {
   position: relative;
 }
-:is(header nav, .filters, .switch)::before {
+/* Create the indicator only after its first measurement. */
+:is(header nav, .filters, .switch).has-selection::before {
   content: '';
   position: absolute;
   pointer-events: none;
@@ -192,7 +193,7 @@ header nav,
   left: 0;
   top: 50%;
   translate: var(--left, 0px) -50%;
-  width: var(--width, 0px);
+  width: var(--width);
   height: calc(100% - 8px);
   box-sizing: border-box;
   border-radius: 40px;
@@ -245,9 +246,14 @@ header nav,
   dialog[open] {
     animation: surface-in 0.36s cubic-bezier(0.2, 1.25, 0.38, 1);
   }
+  header.glass,
+  .initial-selection,
+  .has-selection:has(> .initial-selection)::before,
+  .hero,
+  .panel > .row,
   .article-shell,
   .post {
-    animation: surface-in 0.32s ease-out;
+    animation: scale-in 0.38s cubic-bezier(0.2, 0.75, 0.3, 1);
   }
   .arrow,
   .more svg {
@@ -258,6 +264,14 @@ header nav,
   }
   .more:hover svg {
     translate: 4px;
+  }
+}
+@keyframes scale-in {
+  from {
+    scale: 0.9;
+  }
+  to {
+    scale: 1;
   }
 }
 @keyframes surface-in {
