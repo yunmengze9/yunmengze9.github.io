@@ -2881,7 +2881,7 @@ header nav.has-selection.is-vertical::before {
     <!-- 通用模态弹窗容器：复用承载归档、关于、搜索、写作编辑器与草稿箱 -->
     <dialog id="modal"></dialog>
     <!-- 线上只读阅读版的公开文章快照数据槽；本地写作版中保持为 null，改从 localStorage 读取 -->
-    <script type="application/json" id="published">{"name":"Yun","bio":"电子信息工程双非本科学生\n目前正在学习嵌入式与 AI\n本站用于记录项目、学习笔记和日常生活。喜欢二偶、高达、赛车","about":"该网站由AI辅助构建。用于记录我的学习过程、项目开发、日常生活、兴趣分享","posts":[{"id":3,"title":"关于这个网站","body":"这个网站本身是我为了花AI额度临时想出来的一个想法\n\n想建一个博客\n用来记录我的学习过程、项目开发、日常生活、兴趣分享\n不知道这个网站以后会更些什么\n\n![](img:pmy5puhq7dyi13s)","date":"2026-12-27","cat":"兴趣分享","draft":false,"images":{"pmy5puhq7dyi13s":"images/c35d99429f50dd12.webp"}}]}</script>
+    <script type="application/json" id="published">{"name":"Yun","bio":"电子信息工程双非本科学生\n目前正在学习嵌入式与 AI\n本站用于记录项目、学习笔记和日常生活。喜欢二偶、高达、赛车","about":"该网站由AI辅助构建。用于记录我的学习过程、项目开发、日常生活、兴趣分享","posts":[{"id":1798447681507,"title":"5060 游戏本 本地部署 AI Qwen3.5","body":"想在自己电脑上本地部署 AI，参考了 GPT 给我的方案\n\n平时可以拿来问点东西，看看代码\n以后再把自己写的一些笔记放进去，看看能不能直接问它\n\n## 模型选择\n\n设备是拯救者 Y7000P 2026，Ultra 7 255HX，内存 32G，显卡 5060 Laptop 8G\n\n我选了 Qwen3.5-4B 和 Qwen3.5-9B\n两个都是 `Q4_K_M`，由 LM Studio 团队量化的 GGUF 版本\n\n## 装 LM Studio\n\n直接官网下\n不过注意别下成 Bionic\n\n## 下载模型\n\n直接在 `Model Search` 里下\n卡巴斯基的 HTTPS 证书未被 LM Studio 正确信任\n让 GPT 修了一下\n\n或者在 Hugging Face 上下，文章结尾有链接\n按照 LM Studio 的模型目录结构存放，重启软件后会自动识别\n\n## 运行模型\n\n让 GPT 帮我跑了一下\n下面是它这次用的 PowerShell 命令\n\n```powershell\n$lms = 'D:\\LMStudio\\Data\\LMHome\\bin\\lms.exe'\n& $lms runtime survey\n& $lms ls\n& $lms server start --bind 127.0.0.1 --port 1234\n& $lms load qwen3.5-4b --identifier qwen35-4b --context-length 4096 --parallel 1 --gpu max -y\n```\n\n这里只给我自己用，所以监听的是 `127.0.0.1`\n\n![4B 在 LM Studio 里的加载设置，第二次把上下文调到了 8192](img:p34ab48c89e34f50a)\n\n第一次加载 4B 的时候，进度条在 97% 附近停了好一会儿\n看了一下日志，后面又变成 98% 了\n\n最后从开始加载到能用一共花了 8 分 13 秒\n看了下同一段时间 NVIDIA 的编译缓存也一直在更新\n\n后面又加载了一次 4B，只用了 5 秒左右\n之后再用就快多了\n\n![9B 加载完成，右边能看到模型文件和量化格式](img:pedb5508e5c854ac2)\n\n实际两个都跑起来了，是测完一个卸载掉再加载另一个，没同时开\n\n每次先让它回一个 OK，再问相同的几个问题\n关掉思考，温度设为 0，先用 4096 的上下文跑一遍，改成 8192 再跑一遍\n\n- **4B，上下文 4096**：每秒 71.8～77.9 个 token，整张显卡占用峰值 4741 MiB\n- **4B，上下文 8192**：每秒 62.1～68.1 个 token，整张显卡占用峰值 4827 MiB\n- **9B，上下文 4096**：每秒 38.2～48.7 个 token，整张显卡占用峰值 6988 MiB\n- **9B，上下文 8192**：每秒 34.5～42.6 个 token，整张显卡占用峰值 7096 MiB\n\n速度是把中文、Python、C++ 三个问题分别算了一下，用返回的 token 数除以这次请求的总耗时\n显存是用 `nvidia-smi` 采样看到的，里面还算上了其他程序占的那部分\n\n几个问题都挺短的，8192 只是设置到了这么大，没真的塞满\n\n## 测试\n\n同样 GPT 代测\n给它俩看了这么一段 C++ 代码\n\n```cpp\nint a[4] = {};\nfor (int i = 0; i \u003c= 4; ++i) a[i] = i;\n```\n\n本来只是看看能不能找出来数组越界\n\n两个都找到了，也都知道把 `i \u003c= 4` 改成 `i \u003c 4`\n\n但 4B 多找了个问题，说第一行有初始化语法错误\n下面自己给的修复代码里又写了一遍这行，还在后面注释了初始化为 0\n\n`int a[4] = {};` 这样写是可以的，四个元素都会初始化成 0\n这点 9B 解释对了\n\n还让它们查了一下编号是 `LAB-42` 的文档\n这里只给了一个叫 `lookup_doc` 的模拟工具，用来查找文档，看看它会不会传对参数\n两个都传对了，实际没有去读文件\n\n目前先留着 4B 日常用，看代码的时候再切到 9B（其实也不用）\n\n## 接到 VS Code\n\n在 VS Code 里装了 Continue 插件，LM Studio 启动本地服务后，Continue 的配置里填 `http://127.0.0.1:1234/v1`\n这里有个地方，模型名要跟加载时起的名字对应上\n我前面用的是 `--identifier qwen35-4b`，所以配置里也填这个\n\n```yaml\nname: QwenLab\nversion: 1.0.0\nschema: v1\nmodels:\n  - name: Qwen3.5-4B\n    provider: lmstudio\n    model: qwen35-4b\n    apiBase: http://127.0.0.1:1234/v1\n```\n\n让它改了一行 Python，只保留正数\n\n```python\n[x for x in xs if x >= 0]\n```\n\n在终端里只说了一句让它修正，它把原来的代码又发给我了\n但换成前面测试用的完整问题，让它先说错在哪再改，终端和 Continue 都知道把等号去掉了\n\n## 笔记测试\n\n先写两个小文件，一个 Markdown 记安装位置，一个存成 txt 记模型怎么选\n\n用 Qwen3-Embedding-0.6B 把内容转成向量，存在本地 SQLite 里面\n让 AI 能够自己查阅资料\n这部分就放 CPU 上跑，把显存留给聊天的模型\n\n我问它 LM Studio 装在哪\n它回了 `D:\\LMStudio`，还带上了 `QwenLab.md` 的文件名和片段起始行\n\n我还试了下让它列一下实验目录\n返回了个 `[]`\n\n确实是空的，我还没往里面放东西\n\n这里用的是自己这套本地脚本\nLM Studio 的 HTTP 接口直接调插件时返回了 `403`，我就先没去放开这个权限\n\n现在模型在本机跑，问答和检索走的都是本机地址\n测试的时候电脑还连着网，彻底断网重开这一步还没测\n\n## 这次用到的技术栈\n\n- **运行环境与硬件**：Windows 11 原生环境，拯救者 Y7000P 2026（Intel Core Ultra 7 255HX / 32 GB 内存 / NVIDIA RTX 5060 Laptop 8 GB 显存），通过 `nvidia-smi` 采样显存占用\n- **推理引擎与本地服务**：LM Studio（`0.4.32+3`，程序装在 `D:\\LMStudio`，数据目录通过目录联接迁至 `D:\\LMStudio\\Data`）+ `llama.cpp` CUDA 后端（`llama.cpp-win-x86_64-nvidia-cuda-avx2@2.89.0`），对外仅暴露本机 OpenAI 兼容 API（`http://127.0.0.1:1234/v1`）\n- **本地模型组合**：聊天与代码主力为 `Qwen3.5-4B`（`Q4_K_M`，GGUF，2.71 GB），代码对照为 `Qwen3.5-9B`（`Q4_K_M`，GGUF，5.63 GB），均按 `8192` 上下文、单模型独占与 GPU 全量卸载（`--gpu max`）加载；向量检索使用官方 `Qwen3-Embedding-0.6B`（`Q8_0`，GGUF，639 MB），指定 CPU 运行（`--gpu off`、`2048` 上下文）\n- **多入口与编程助手**：LM Studio 桌面端、`lms` CLI、一键切换批处理脚本（`Qwen4B.cmd` / `Qwen9B.cmd`，已注入 `NODE_USE_SYSTEM_CA=1` 解决卡巴斯基证书信任问题）、Python 命令行入口（`ask.py`），以及独立配置的 VS Code（通过 `Code.cmd` 隔离用户数据与扩展目录，不影响原有嵌入式插件）+ Continue 插件（`v2.0.0`，关闭遥测与自动更新）\n- **本地知识库（RAG）**：Python 3.14 + `Qwen3-Embedding-0.6B` 向量化 + 本地 SQLite（`Index/knowledge.sqlite`），通过 `Index.cmd` 手动切片建索引，`ask.py` 中用 `/kb` 检索并附带文件名与起始行号溯源\n- **受控 Agent 与 MCP**：自写本地 stdio MCP 服务与 Function Calling 封装（`lab.py`），提供检索笔记、列目录、统计行数、读文件、新建及修改/删除审批申请共 7 个工具，无通用 Shell；读写锁定在 `Sandbox` 根目录（单文件上限 `48000` 字节），覆盖与删除写入 `Configs/Pending` 待审队列，经 `Review.cmd` 人工输入 `YES` 确认后执行\n- **下载与测试脚本**：`fetch.py` / `embedding.py` 调用系统 `curl.exe` 实现 8 MiB 多线程分段下载、断点续传与 `SHA-256` 校验；`benchmark.py`（短题速度与显存采样）、`tune.py`（温度 / `top_p` / 提示词对照）与 `verify.py`（沙箱边界、审批流程、索引刷新与 MCP 协议自检），实验结果归档于 `Experiments/*.jsonl`\n\n## 下载地址\n\n- **Qwen3.5-4B**：`https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/tree/main`\n- **Qwen3.5-9B**：`https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/tree/main`\n- **Qwen3-Embedding-0.6B**：`https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/tree/main`\n- **LM Studio**：`https://lmstudio.ai/download`","date":"2026-12-28","cat":"学习笔记","draft":false,"images":{"p34ab48c89e34f50a":"images/34ab48c89e34f50a.jpg","pedb5508e5c854ac2":"images/edb5508e5c854ac2.jpg"}},{"id":3,"title":"关于这个网站","body":"这个网站本身是我为了花AI额度临时想出来的一个想法\n\n想建一个博客\n用来记录我的学习过程、项目开发、日常生活、兴趣分享\n不知道这个网站以后会更些什么\n\n![](img:pmy5puhq7dyi13s)","date":"2026-12-27","cat":"兴趣分享","draft":false,"images":{"pmy5puhq7dyi13s":"images/c35d99429f50dd12.webp"}}]}</script>
     <script>
       (() => {
   // src/js/defaults.js
@@ -3032,16 +3032,34 @@ header nav.has-selection.is-vertical::before {
   var $ = (id) => document.getElementById(id);
   var modal = $("modal");
   function revealPage() {
+    revealGroups(
+      [
+        "header.glass, .article-bar",
+        ".hero, #articleToc, .article-toc-mobile, .article-shell",
+        "#musicPanel, .panel > .row, .article-pager, .article-foot",
+        "#posts > :nth-child(-n+4)"
+      ],
+      "page-entry",
+      320,
+      36
+    );
+  }
+  function revealRoute(article) {
+    const groups = article ? [
+      ".article-bar",
+      ".article-shell",
+      "#articleToc, .article-toc-mobile, .article-pager, .article-foot"
+    ] : [".hero", ".panel"];
+    revealGroups(groups, "route-entry", 260, 28);
+  }
+  function revealGroups(groups, id, duration, stagger) {
     if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    const groups = [
-      "header.glass, .article-bar",
-      ".hero, #articleToc, .article-toc-mobile, .article-shell",
-      "#musicPanel, .panel > .row, .article-pager, .article-foot",
-      "#posts > :nth-child(-n+4)"
-    ];
     const distance = matchMedia("(max-width: 960px)").matches ? 6 : 10;
     groups.forEach((selector, index) => {
       for (const el of document.querySelectorAll(selector)) {
+        for (const animation of el.getAnimations()) {
+          if (animation.id === "route-entry" || animation.id === "page-entry") animation.cancel();
+        }
         const rect = el.getBoundingClientRect();
         if (!rect.height || rect.top >= innerHeight || rect.bottom <= 0) continue;
         el.animate(
@@ -3050,9 +3068,9 @@ header nav.has-selection.is-vertical::before {
             { opacity: 1, translate: "0 0" }
           ],
           {
-            id: "page-entry",
-            duration: 320,
-            delay: index * 36,
+            id,
+            duration,
+            delay: index * stagger,
             easing: "cubic-bezier(.2,.75,.25,1)",
             fill: "backwards"
           }
@@ -3308,8 +3326,16 @@ header nav.has-selection.is-vertical::before {
     target.scrollIntoView({ behavior, block: "start" });
     setActiveSection(target.id);
   }
+  var renderedId;
   function route() {
     const id = currentPostId();
+    const changed = renderedId !== void 0 && renderedId !== id;
+    renderRoute(id);
+    renderedId = id;
+    document.dispatchEvent(new Event("blog:route"));
+    if (changed) revealRoute(id !== null);
+  }
+  function renderRoute(id) {
     document.body.classList.toggle("is-article", id !== null);
     if (id === null) {
       clearArticleChrome();
@@ -3318,7 +3344,6 @@ header nav.has-selection.is-vertical::before {
       postView.hidden = true;
       homeNav.classList.add("active");
       document.title = data.name + "'s Blog";
-      document.dispatchEvent(new Event("blog:route"));
       return;
     }
     hero.hidden = true;
@@ -3347,7 +3372,6 @@ header nav.has-selection.is-vertical::before {
       scrollTo(0, 0);
       updateScrollUI();
     }
-    document.dispatchEvent(new Event("blog:route"));
   }
   function home() {
     if (location.hash)
@@ -3356,9 +3380,9 @@ header nav.has-selection.is-vertical::before {
       } catch {
         location.hash = "";
       }
-    route();
     choose("全部");
     scrollTo(0, 0);
+    route();
   }
   function archive() {
     show(
