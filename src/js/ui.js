@@ -1,50 +1,109 @@
 import { esc } from './format.js'
 const $ = (id) => document.getElementById(id)
 const modal = $('modal')
+
+// Run once after the route, indicators and player have their final dimensions.
+export function revealPage() {
+  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  const groups = [
+    'header.glass, .article-bar',
+    '.hero, #articleToc, .article-toc-mobile, .article-shell',
+    '#musicPanel, .panel > .row, .article-pager, .article-foot',
+    '#posts > :nth-child(-n+4)',
+  ]
+  const distance = matchMedia('(max-width: 960px)').matches ? 6 : 10
+  groups.forEach((selector, index) => {
+    for (const el of document.querySelectorAll(selector)) {
+      const rect = el.getBoundingClientRect()
+      if (!rect.height || rect.top >= innerHeight || rect.bottom <= 0) continue
+      el.animate(
+        [
+          { opacity: 0.35, translate: '0 ' + distance + 'px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        {
+          id: 'page-entry',
+          duration: 320,
+          delay: index * 36,
+          easing: 'cubic-bezier(.2,.75,.25,1)',
+          fill: 'backwards',
+        },
+      )
+    }
+  })
+}
+
 function setupGlass() {
   const motion = matchMedia('(prefers-reduced-motion:no-preference)')
   const nav = document.querySelector('header nav')
   const groups = [nav, $('filters'), document.querySelector('.switch')]
-  function sync() {
+  const positions = new WeakMap()
+  function sync(animate = false) {
     for (const group of groups) {
+      if (!group) continue
+      const previous = positions.get(group)
       const selected =
         group === nav && modal.open
           ? group.querySelector('.current-dialog') || group.querySelector('.active')
           : group.querySelector('.active,[aria-pressed=true]')
-      if (!group.offsetWidth) continue
-      if (!selected) {
+      if (!group.offsetWidth || !selected) {
+        previous?.animation?.cancel()
         group.classList.remove('has-selection')
+        positions.delete(group)
         continue
       }
-      group.style.setProperty('--width', selected.offsetWidth + 'px')
-      const left = selected.offsetLeft + 'px'
-      const previous = group.style.getPropertyValue('--left')
-      group.style.setProperty('--left', left)
+      const vertical = group === nav && getComputedStyle(nav).flexDirection === 'column'
+      group.classList.toggle('is-vertical', vertical)
+      const position = {
+        vertical,
+        offset: vertical ? selected.offsetTop : selected.offsetLeft,
+        size: vertical ? selected.offsetHeight : selected.offsetWidth,
+      }
+      if (vertical) {
+        group.style.setProperty('--top', selected.offsetTop + 'px')
+        group.style.setProperty('--height', selected.offsetHeight + 'px')
+        group.style.removeProperty('--left')
+        group.style.removeProperty('--width')
+      } else {
+        group.style.setProperty('--left', selected.offsetLeft + 'px')
+        group.style.setProperty('--width', selected.offsetWidth + 'px')
+        group.style.removeProperty('--top')
+        group.style.removeProperty('--height')
+      }
       group.classList.add('has-selection')
       if (
+        previous?.vertical === vertical &&
+        previous.offset === position.offset &&
+        previous.size === position.size
+      )
+        continue
+      previous?.animation?.cancel()
+      positions.set(group, position)
+      if (
+        animate === true &&
         motion.matches &&
-        previous &&
-        previous !== left &&
+        previous?.vertical === vertical &&
+        previous.offset !== position.offset &&
+        window.KeyframeEffect &&
         'pseudoElement' in KeyframeEffect.prototype
       ) {
-        group.animate(
+        const start = vertical
+          ? { translate: '0 ' + previous.offset + 'px', height: previous.size + 'px' }
+          : { translate: previous.offset + 'px -50%', width: previous.size + 'px' }
+        position.animation = group.animate(
           [
-            { scale: '1' },
-            { scale: '1.19 .88', offset: 0.24 },
-            { scale: '.95 1.06' },
+            { ...start, scale: '1' },
+            { scale: vertical ? '.97 1.1' : '1.1 .97', offset: 0.3 },
             { scale: '1' },
           ],
-          { pseudoElement: '::before', duration: 460, easing: 'ease-out' },
+          { pseudoElement: '::before', duration: 340, easing: 'cubic-bezier(.22,1.12,.36,1)' },
         )
       }
     }
   }
-  for (const group of [nav, $('filters')]) {
-    if (group.offsetWidth) group.querySelector('.active')?.classList.add('initial-selection')
-  }
   sync()
   const observer = new ResizeObserver(sync)
-  for (const group of groups) observer.observe(group)
+  for (const group of groups) if (group) observer.observe(group)
   document.addEventListener('click', (e) => {
     const target = e.target.closest('[data-action]')
     if (!target) return
@@ -52,13 +111,16 @@ function setupGlass() {
       for (const button of nav.children)
         button.classList.toggle('current-dialog', button.dataset.action === target.dataset.action)
     }
-    sync()
+    sync(true)
   })
   modal.addEventListener('close', () => {
     nav.querySelector('.current-dialog')?.classList.remove('current-dialog')
-    sync()
+    sync(true)
   })
   window.addEventListener('hashchange', sync)
+  window.addEventListener('resize', sync)
+  matchMedia('(max-width: 960px)').addEventListener('change', sync)
+  document.addEventListener('blog:route', sync)
   const controls = 'button:not(:disabled),.post,.archive,.pager-card'
   function shine(e) {
     const el = e.target.closest(controls)
@@ -79,11 +141,11 @@ function setupGlass() {
       el.animate(
         [
           { scale: '1' },
-          { scale: compact ? '.93 .89' : '.99 .975' },
-          { scale: compact ? '1.035 1.06' : '1.005 1.01' },
+          { scale: compact ? '.94' : '.985' },
+          { scale: compact ? '1.025' : '1.005' },
           { scale: '1' },
         ],
-        { duration: 420, easing: 'ease-out' },
+        { duration: 290, easing: 'ease-out' },
       )
     },
     { passive: true },

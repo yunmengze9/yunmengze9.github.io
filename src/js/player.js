@@ -34,6 +34,8 @@ const PANEL_HTML =
   '<button class="music-close" type="button" data-action="closeMusic" aria-label="关闭音乐播放器" title="关闭">' +
   ICON_CLOSE +
   '</button>' +
+  '<button id="musicFold" class="music-fold" type="button" data-action="toggleMusic" aria-controls="musicPanel" aria-label="收起播放器" aria-expanded="true">' +
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>' +
   '</div>' +
   '<div class="music-progress">' +
   '<span class="music-time" id="musicCurrent">00:00</span>' +
@@ -50,21 +52,28 @@ const PANEL_HTML =
   '<button class="music-btn" type="button" id="musicNext" data-action="musicNext" aria-label="下一首" title="下一首">' +
   ICON_NEXT +
   '</button>' +
-  '<button class="music-btn" type="button" id="musicMute" data-action="musicMute" aria-label="静音" title="静音" aria-pressed="false" disabled>' +
+  '<button class="music-btn music-mute" type="button" id="musicMute" data-action="musicMute" aria-label="静音" title="静音" aria-pressed="false" disabled>' +
   ICON_VOLUME +
   '</button>' +
   '<input class="music-range music-volume" type="range" id="musicVolume" min="0" max="1" step="0.01" value="0.8" aria-label="音量" disabled>' +
   '</div>' +
+  '<button class="music-drawer-toggle" type="button" id="musicListToggle" data-action="musicToggleList" aria-expanded="false" aria-controls="musicDrawer">' +
+  '<span class="music-drawer-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>歌单</span>' +
+  '<span class="music-drawer-meta"><span id="musicListCount">0</span> 首<svg class="music-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
+  '</button>' +
+  '<div class="music-drawer" id="musicDrawer" hidden>' +
   '<div class="music-picker">' +
   '<button class="pill music-pick" type="button" id="musicPick" data-action="musicPick">本地试听</button>' +
   '<button class="music-clear" type="button" data-action="musicClear" hidden>清空本地</button>' +
   '</div>' +
   '<div class="music-list" id="musicList" hidden></div>' +
+  '</div>' +
   '<input id="musicFile" type="file" accept="audio/*" multiple hidden>'
 
 let initialized = false
 let panel = null
 let toggle = null
+let fold = null
 let coverBox = null
 let titleEl = null
 let artistEl = null
@@ -78,6 +87,9 @@ let prevBtn = null
 let nextBtn = null
 let volumeEl = null
 let listEl = null
+let listToggle = null
+let listCountEl = null
+let drawer = null
 let fileEl = null
 let clearBtn = null
 let audio = null
@@ -85,6 +97,8 @@ let tracks = []
 let current = -1
 let coverToken = 0
 const state = { error: false, played: false, playError: '' }
+const mobileQuery = matchMedia('(max-width: 960px)')
+const view = { ready: false, mobile: false, article: false, expanded: true, drawer: false }
 
 const escapeHtml = (value) =>
   String(value)
@@ -165,6 +179,7 @@ function showEmpty() {
 
 function renderList() {
   listEl.hidden = tracks.length === 0
+  if (listCountEl) listCountEl.textContent = String(tracks.length)
   listEl.innerHTML = tracks
     .map((track, index) => {
       const active = index === current
@@ -386,22 +401,61 @@ function pickLocalFiles() {
   selectTrack(firstNew, true)
 }
 
-function setPanel(open) {
-  panel.hidden = !open
-  toggle.setAttribute('aria-expanded', String(open))
-  if (open) placePanel()
+function setDrawer(open) {
+  view.drawer = open
+  if (drawer) drawer.hidden = !open
+  if (listToggle) listToggle.setAttribute('aria-expanded', String(open))
+  if (panel) panel.classList.toggle('is-list-open', open)
+}
+
+function setExpanded(expanded) {
+  if (!panel || !toggle) return
+  view.expanded = expanded
+  panel.hidden = false
+  panel.classList.toggle('is-compact', !expanded)
+  fold.setAttribute('aria-expanded', String(expanded))
+  fold.title = expanded ? '收起播放器' : '展开播放器'
+  fold.setAttribute('aria-label', fold.title)
+}
+
+function closePopup() {
+  if (!panel || !toggle) return
+  panel.hidden = true
+  toggle.setAttribute('aria-expanded', 'false')
+}
+
+function applyLayout(routeChanged = false) {
+  if (!panel || !toggle) return
+  const mobile = mobileQuery.matches
+  const article = document.body.classList.contains('is-article')
+  const wasMobile = view.mobile
+  const wasArticle = view.article
+  if (mobile) {
+    panel.classList.remove('is-compact')
+    if (!wasMobile || !view.ready) closePopup()
+    else toggle.setAttribute('aria-expanded', String(!panel.hidden))
+  } else {
+    toggle.setAttribute('aria-expanded', 'false')
+    if (wasMobile || !view.ready) view.expanded = !article
+    else if (routeChanged && article !== wasArticle) view.expanded = !article
+    setExpanded(view.expanded)
+  }
+  view.mobile = mobile
+  view.article = article
+  view.ready = true
+  placePanel()
 }
 
 function placePanel() {
   if (!panel || !toggle) return
+  if (!mobileQuery.matches) {
+    panel.style.removeProperty('--music-top')
+    return
+  }
   const headerEl = toggle.closest('header')
   if (!headerEl) return
-  if (matchMedia('(max-width: 720px)').matches) {
-    const top = Math.round(headerEl.getBoundingClientRect().bottom + 10)
-    panel.style.top = Math.max(84, top) + 'px'
-  } else {
-    panel.style.removeProperty('top')
-  }
+  const top = Math.round(headerEl.getBoundingClientRect().bottom + 10)
+  panel.style.setProperty('--music-top', Math.max(8, top) + 'px')
 }
 
 export function setupPlayer() {
@@ -411,6 +465,7 @@ export function setupPlayer() {
   if (!panel || !toggle) return
   initialized = true
   panel.innerHTML = PANEL_HTML
+  fold = document.getElementById('musicFold')
   coverBox = document.getElementById('musicCover')
   titleEl = document.getElementById('musicTitle')
   artistEl = document.getElementById('musicArtist')
@@ -424,6 +479,9 @@ export function setupPlayer() {
   nextBtn = document.getElementById('musicNext')
   volumeEl = document.getElementById('musicVolume')
   listEl = document.getElementById('musicList')
+  listToggle = document.getElementById('musicListToggle')
+  listCountEl = document.getElementById('musicListCount')
+  drawer = document.getElementById('musicDrawer')
   fileEl = document.getElementById('musicFile')
   clearBtn = panel.querySelector('[data-action="musicClear"]')
 
@@ -467,18 +525,20 @@ export function setupPlayer() {
   fileEl.addEventListener('change', pickLocalFiles)
 
   document.addEventListener('click', (event) => {
-    if (panel.hidden) return
+    if (!mobileQuery.matches || panel.hidden) return
     // composedPath() still includes the panel after a click handler has re-rendered its icon.
     const path = event.composedPath()
     if (path.includes(panel) || path.includes(toggle)) return
-    setPanel(false)
+    closePopup()
   })
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || panel.hidden) return
+    if (event.key !== 'Escape' || !mobileQuery.matches || panel.hidden) return
     if (document.getElementById('modal')?.open) return
-    setPanel(false)
+    closePopup()
   })
   window.addEventListener('resize', placePanel)
+  mobileQuery.addEventListener('change', () => applyLayout())
+  document.addEventListener('blog:route', () => applyLayout(true))
   window.addEventListener('beforeunload', releaseLocalUrls)
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) releaseLocalUrls()
@@ -494,17 +554,30 @@ export function setupPlayer() {
     updatePlayState()
   }
   updateVolumeUI()
-  setPanel(false)
+  setDrawer(false)
+  applyLayout()
 }
 
 export function toggleMusic() {
-  if (!initialized || !panel) return
-  setPanel(panel.hidden)
+  if (!initialized || !panel || !toggle) return
+  if (mobileQuery.matches) {
+    const open = panel.hidden
+    if (open) {
+      panel.hidden = false
+      toggle.setAttribute('aria-expanded', 'true')
+      placePanel()
+    } else {
+      closePopup()
+    }
+  } else {
+    setExpanded(!view.expanded)
+  }
 }
 
 export function closeMusic() {
   if (!panel) return
-  setPanel(false)
+  if (mobileQuery.matches) closePopup()
+  else setExpanded(false)
 }
 
 export function musicPlay() {
@@ -545,4 +618,9 @@ export function musicPick() {
 
 export function musicClear() {
   clearLocalTracks()
+}
+
+export function musicToggleList() {
+  if (!initialized || !panel) return
+  setDrawer(!view.drawer)
 }

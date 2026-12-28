@@ -54,10 +54,20 @@ function importOld() {
 
 function download() {
   const page = document.documentElement.cloneNode(true)
+  page.querySelector('body')?.classList.remove('is-article')
   page.querySelector('dialog').replaceChildren()
   page.querySelector('dialog').removeAttribute('open')
   page.querySelector('#write')?.remove()
+  for (const marker of page.querySelectorAll('.current-dialog')) {
+    marker.classList.remove('current-dialog')
+  }
   // The downloaded page always opens on the home view, even when exporting from an article.
+  const articleToc = page.querySelector('#articleToc')
+  articleToc?.replaceChildren()
+  articleToc?.setAttribute('hidden', '')
+  const readProgress = page.querySelector('#readProgress')
+  readProgress?.replaceChildren()
+  readProgress?.setAttribute('hidden', '')
   const postView = page.querySelector('#postView')
   postView?.replaceChildren()
   postView?.setAttribute('hidden', '')
@@ -67,7 +77,7 @@ function download() {
   const musicPanel = page.querySelector('#musicPanel')
   musicPanel?.replaceChildren()
   musicPanel?.setAttribute('hidden', '')
-  musicPanel?.classList.remove('is-playing')
+  musicPanel?.classList.remove('is-playing', 'is-compact', 'is-expanded', 'is-open', 'is-list-open')
   musicPanel?.removeAttribute('style')
   const musicToggle = page.querySelector('#musicToggle')
   musicToggle?.classList.remove('is-playing')

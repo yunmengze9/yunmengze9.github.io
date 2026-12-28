@@ -1,5 +1,5 @@
 import { reader } from './store.js'
-import { modal, setupGlass } from './ui.js'
+import { modal, setupGlass, revealPage } from './ui.js'
 import {
   layout,
   render,
@@ -10,6 +10,7 @@ import {
   about,
   route,
   copyLink,
+  scrollToSection,
 } from './reader.js'
 import { edit, profile, drafts } from './editor.js'
 import { importOld, download } from './transfer.js'
@@ -24,6 +25,7 @@ import {
   musicSelect,
   musicPick,
   musicClear,
+  musicToggleList,
 } from './player.js'
 
 // Delegation also handles controls created when the dialog or the article view changes.
@@ -47,6 +49,8 @@ const actions = {
   musicSelect,
   musicPick,
   musicClear,
+  musicToggleList,
+  scrollToSection,
 }
 if (!reader)
   Object.assign(actions, {
@@ -69,3 +73,4 @@ route()
 window.addEventListener('hashchange', route)
 setupGlass()
 setupPlayer()
+revealPage()

@@ -53,8 +53,11 @@ h2 {
 }
 #posts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+#posts > .empty {
+  grid-column: 1 / -1;
 }
 .post.glass {
   width: 100%;
@@ -276,14 +279,41 @@ h3 {
   height: 36px;
 }
 footer {
-  margin-top: 28px;
+  width: min(1240px, 94%);
+  margin: auto auto 0;
   border-top: 1px solid var(--line);
   text-align: center;
   font: 12px/1.6 var(--mono);
   color: var(--muted);
-  padding: 24px 0 10px;
+  padding: 18px 0;
 }
-footer::before {
-  content: 'EOF // ';
-  color: var(--blue);
+/* A lone desktop card stretches into a horizontal featured layout. */
+@media (min-width: 961px) {
+  #posts:not(.list) .post:only-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 26px;
+    min-height: 154px;
+    padding: 24px 6% 24px 26px;
+  }
+  #posts:not(.list) .post:only-child > div {
+    flex: 1;
+  }
+  #posts:not(.list) .post.has-thumb:only-child .post-thumb {
+    flex: none;
+    width: 28%;
+    margin: 0;
+    aspect-ratio: 16 / 9;
+  }
+  #posts:not(.list) .post:only-child .arrow {
+    top: 24px;
+    right: 24px;
+  }
+  #posts:not(.list) .post:only-child h3 {
+    font-size: 22px;
+  }
+  #posts:not(.list) .post:only-child .summary {
+    -webkit-line-clamp: 3;
+  }
 }

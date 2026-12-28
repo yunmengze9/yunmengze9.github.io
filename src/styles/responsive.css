@@ -1,183 +1,122 @@
-@media (max-width: 1020px) {
-  .filters button {
-    padding: 5px 10px;
-  }
-  .intro {
-    padding: 19px 0 19px 3.5%;
-    width: 42%;
-  }
-  .bio {
-    margin: 9px 0 14px;
-  }
-  .eyebrow {
-    font-size: 11px;
-  }
-  #posts {
+/* Narrow screens: one column, compact top bar, popup player. */
+@media (max-width: 960px) {
+  main.app-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+    width: 94%;
+    padding: 14px 0 24px;
   }
-  .post.glass {
-    padding: 18px 20px 20px;
-    min-height: 164px;
-  }
-  h3 {
-    font-size: 17px;
-  }
-  .post .arrow {
-    top: 15px;
-    right: 16px;
-  }
-  nav {
-    gap: 2px;
-  }
-  nav button {
-    padding: 6px 14px;
-  }
-}
-@media (max-width: 910px) {
-  .filters {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-  }
-  #posts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .actions {
-    gap: 6px;
-  }
-  .brand {
-    font-size: 17px;
-  }
-  .hero {
-    margin: 16px 0 24px;
-  }
-  .intro {
-    width: 43%;
-    padding: 12px 0 12px 3%;
-  }
-  .hero::before {
-    background: linear-gradient(98deg, #060831 6%, #060831 28%, transparent 46%);
-  }
-  .bio {
-    font-size: 13px;
-  }
-}
-@media (max-width: 720px) {
-  main {
-    padding: 13px 0;
-    width: 93%;
-  }
-  body::before {
-    background-size:
-      100% 100%,
-      100% 100%,
-      100% 100%,
-      119% 100%;
+  .rail {
+    display: contents;
   }
   header.glass {
-    padding: 10px 12px 8px;
-    flex-wrap: wrap;
-    gap: 7px;
+    order: 1;
+    gap: 9px;
+    padding: 10px 12px;
     border-radius: 21px;
+    font-size: 13px;
+  }
+  .stage {
+    order: 2;
+  }
+  #articleToc {
+    display: none !important;
+  }
+  .rail-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
   }
   .brand {
-    max-width: 53%;
+    flex: 1 1 0;
+    max-width: none;
+    min-width: 0;
     gap: 8px;
   }
   .brand img {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
+  }
+  #brand {
+    flex: 1;
+    font-size: 16px;
   }
   .actions {
-    gap: 3px;
+    flex: 0 0 auto;
+    gap: 4px;
   }
-  .pill {
-    padding: 7px 12px;
+  .circle {
+    width: 32px;
+    height: 32px;
   }
-  .primary {
+  .rail-head .actions #write {
+    flex: none;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  .rail-head .actions #write svg {
+    width: 13px;
+    height: 13px;
+  }
+  header nav,
+  body.is-article header nav {
+    order: 2;
+    flex-direction: row;
+    width: 100%;
+    gap: 2px;
+    border-radius: 999px;
+  }
+  header nav button,
+  body.is-article header nav button {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+    border-radius: 999px;
     font-size: 13px;
   }
-  nav {
-    position: static;
-    transform: none;
+  .rail-bio {
     order: 3;
-    width: 100%;
-    justify-content: space-around;
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
-  nav button {
-    padding: 5px 18px;
-    font-size: 13.5px;
-  }
-  .hero {
-    display: block;
-    border-radius: 21px;
-    padding-top: 40%;
-    margin: 15px 0 23px;
-    min-height: 0;
-    background: #090e2c99;
-    backdrop-filter: blur(22px);
-  }
-  .art {
-    inset: 0 0 auto auto;
-    width: 120%;
-    height: auto;
-    aspect-ratio: 3;
-  }
-  .hero::before {
+  body.is-article .rail-bio {
     display: none;
   }
-  .intro {
-    background: linear-gradient(115deg, #336de135, #3b226339);
-    border-top: 1px solid #ffffff35;
-    width: 100%;
-    padding: 14px 18px 18px;
-    position: relative;
+  .hero {
+    margin: 0 0 22px;
+    border-radius: 21px;
+  }
+  .hero-bar {
+    gap: 8px;
+    padding: 22px 12px 9px;
   }
   .eyebrow {
-    font-size: 10.5px;
-    padding: 4px 9px;
     gap: 6px;
-  }
-  h1 {
-    margin-top: 8px;
-    font-size: clamp(23px, 7.3vw, 32px);
-    max-width: 72%;
-  }
-  .bio {
-    font-size: 13.5px;
-    line-height: 1.65;
-    margin: 7px 0 0;
-  }
-  .more {
-    position: absolute;
-    right: 16px;
-    top: 44px;
-    padding: 7px 12px;
-    font-size: 12px;
-  }
-  .panel h2 {
-    font-size: 19px;
-  }
-  .filters {
-    display: grid;
-    grid-template-columns: 0.7fr repeat(4, 1fr);
-    border-radius: 18px;
-    gap: 3px;
-  }
-  .filters button {
-    font-size: 13px;
-    padding: 6px 0;
+    font-size: 10.5px;
   }
   .panel > .row {
     margin-bottom: 14px;
   }
   #posts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
   .post.glass {
     min-height: 0;
     padding: 18px 18px 20px;
     background-color: #0e132eaa;
+  }
+  .post .arrow {
+    top: 15px;
+    right: 16px;
   }
   .post.has-thumb .arrow {
     top: 26px;
@@ -185,18 +124,6 @@
   }
   .list .post.glass {
     padding: 14px 16px;
-  }
-  .list .arrow,
-  .list .summary {
-    display: none;
-  }
-  .list h3 {
-    font-size: 15.5px;
-    margin: 6px 0 0;
-  }
-  .list .meta {
-    font-size: 11.5px;
-    gap: 6px;
   }
   .list .post.glass.has-thumb {
     gap: 12px;
@@ -206,20 +133,91 @@
     height: 58px;
     border-radius: 10px;
   }
-  dialog {
-    padding: 18px;
+  .list .arrow,
+  .list .summary {
+    display: none;
   }
-  dialog h2 {
-    font-size: 19px;
+  .list h3 {
+    margin: 6px 0 0;
+    font-size: 15.5px;
   }
-  .archive {
+  .list .meta {
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  #musicPanel {
+    position: fixed;
+    --popup-top: min(var(--music-top, 96px), 45dvh);
+    top: var(--popup-top);
+    right: 3.5%;
+    left: 3.5%;
+    z-index: 50;
+    width: auto;
+    max-height: min(560px, calc(100dvh - var(--popup-top) - 12px));
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 21px;
+  }
+  .music-head {
+    gap: 11px;
+  }
+  .music-title {
     font-size: 14px;
   }
-  .archive small {
-    font-size: 12px;
+  .music-list {
+    max-height: 160px;
   }
-  #postView {
-    margin-top: 15px;
+  .article-toc-mobile {
+    display: block;
+    width: min(100%, 820px);
+    margin: 0 auto 14px;
+    overflow: hidden;
+    border-radius: 20px;
+  }
+  .article-toc-mobile summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 16px;
+    color: #e7f2ff;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .article-toc-mobile summary::-webkit-details-marker {
+    display: none;
+  }
+  .article-toc-mobile summary::after {
+    content: '＋';
+    color: var(--blue);
+    font: 600 15px/1 var(--mono);
+    transition: rotate 0.2s ease;
+  }
+  .article-toc-mobile[open] summary::after {
+    content: '－';
+  }
+  .article-toc-mobile[open] summary {
+    border-bottom: 1px solid var(--line);
+  }
+  .article-toc-mobile summary small {
+    margin-left: auto;
+    color: #9fb5d9;
+    font: 500 11px/1.4 var(--mono);
+  }
+  .article-toc-mobile nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+  }
+  .article-toc-mobile nav button {
+    padding: 8px 10px;
+    border-radius: 11px;
+    font-size: 13px;
+    line-height: 1.5;
   }
   .article-bar {
     gap: 8px;
@@ -286,45 +284,85 @@
   .article-missing h1 {
     font-size: clamp(23px, 6.8vw, 30px);
   }
-  #musicPanel {
-    top: 122px;
-    left: 3.5%;
-    right: 3.5%;
-    width: auto;
-    padding: 16px;
-    border-radius: 21px;
+  dialog {
+    padding: 18px;
   }
-  .music-head {
-    gap: 11px;
+  dialog h2 {
+    font-size: 19px;
   }
-  .music-title {
+  .archive {
     font-size: 14px;
   }
-  .music-list {
-    max-height: 160px;
+  .archive small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 720px) {
+  body::before {
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      119% 100%;
+  }
+  .eyebrow {
+    gap: 4px;
+    font-size: 9.5px;
+    letter-spacing: 0.2px;
+  }
+  .panel > .row {
+    gap: 10px;
+  }
+  .panel h2 {
+    font-size: 19px;
+  }
+  .filters {
+    order: 3;
+    display: grid;
+    grid-template-columns: 0.7fr repeat(4, 1fr);
+    gap: 3px;
+    width: 100%;
+    margin-left: 0;
+    border-radius: 18px;
+  }
+  .filters button {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .post.glass {
+    padding: 18px 18px 20px;
+  }
+  .post.has-thumb .arrow {
+    top: 26px;
+    right: 26px;
+  }
+  #musicPanel {
+    padding: 16px;
+  }
+  .article-toc-mobile summary {
+    padding: 12px 14px;
   }
 }
 @media (max-width: 360px) {
-  .brand {
-    font-size: 15px;
+  header.glass {
+    padding: 9px 10px;
   }
-  .more {
-    right: 10px;
-    padding: 7px 9px;
+  .rail-head .actions #write svg {
+    display: none;
   }
-  .intro {
-    padding-left: 13px;
+  .rail-head .actions #write {
+    padding: 6px 9px;
   }
-  .pill {
-    padding: 7px 9px;
+  .eyebrow {
+    gap: 3px;
+    font-size: 9px;
   }
-  .article-bar {
-    gap: 6px;
-  }
-  .article-actions {
-    gap: 4px;
+  .filters button {
+    font-size: 12px;
   }
   #musicPanel {
+    right: 3%;
+    left: 3%;
     padding: 14px;
   }
   .music-head {
@@ -383,6 +421,11 @@
   .music-panel:not([hidden]) {
     animation: none;
   }
+  .music-chevron,
+  .article-toc-mobile summary::after,
+  .read-progress span {
+    transition: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass,
@@ -390,7 +433,10 @@
   .post.glass,
   header.glass,
   .filters,
-  .switch.glass {
+  .switch.glass,
+  .rail-toc.glass,
+  .article-toc-mobile.glass,
+  #musicPanel {
     background-color: #101632;
     backdrop-filter: none;
   }
@@ -400,7 +446,6 @@
   }
   #musicPanel {
     background: #101632;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 }

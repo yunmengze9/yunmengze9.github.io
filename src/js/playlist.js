@@ -13,6 +13,12 @@
 // 本地试听生成的临时对象地址和 data:image/ 封面也会被接受。
 export const tracks = [
   {
+    title: '閃光',
+    artist: '[Alexandros]',
+    audio: 'senkou.mp3',
+    cover: 'senkou.webp',
+  },
+  {
     title: 'M@STERPIECE',
     artist: '765PRO ALLSTARS',
     audio: 'masterpiece.mp3',
@@ -35,6 +41,12 @@ export const tracks = [
     artist: 'スタァライト九九組',
     audio: 'polestar.mp3',
     cover: 'polestar.webp',
+  },
+  {
+    title: '儚くも永久のカナシ',
+    artist: 'UVERworld',
+    audio: 'hakanaku-mo-towa-no-kanashi.mp3',
+    cover: 'hakanaku-mo-towa-no-kanashi.webp',
   },
 ]
 

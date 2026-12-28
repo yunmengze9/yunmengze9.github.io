@@ -7,23 +7,44 @@ const hero = document.querySelector('.hero')
 const panel = document.querySelector('.panel')
 const postView = $('postView')
 const homeNav = document.querySelector('nav [data-action="home"]')
+const articleToc = $('articleToc')
+const readProgress = $('readProgress')
+let reading = false
+let tocHeadings = []
+let readingFrame = 0
+const articleResize = new ResizeObserver(scheduleReadingUpdate)
+let activeSection = ''
 function layout(list) {
   $('posts').classList.toggle('list', list)
   $('grid').setAttribute('aria-pressed', String(!list))
   $('listView').setAttribute('aria-pressed', String(list))
 }
-const meta = (p) =>
+function progressBar() {
+  if (!readProgress) return null
+  return (
+    readProgress.querySelector('span') || readProgress.appendChild(document.createElement('span'))
+  )
+}
+function readingMinutes(body) {
+  const text = stripImages(body).replace(/^#+ /gm, '').replace(/\s+/g, '')
+  return Math.max(1, Math.ceil([...text].length / 400))
+}
+const meta = (p, withReading = false) =>
   '<div class="meta"><span class="tag" data-category="' +
   cats.indexOf(p.cat) +
   '">' +
   esc(p.cat) +
   '</span>' +
   date(p) +
+  (withReading
+    ? '<span class="read-time">· 约 ' + readingMinutes(p.body) + ' 分钟阅读</span>'
+    : '') +
   '</div>'
 function render() {
   $('brand').textContent = data.name + "'s Blog"
   $('bio').textContent = data.bio
   $('footer').textContent = '© ' + new Date().getFullYear() + ' ' + data.name
+  $('navCount').textContent = String(visible().length)
   if (reader) $('write')?.remove()
   $('filters').innerHTML = ['全部', ...cats]
     .map(
@@ -86,20 +107,120 @@ function pagerLink(post, direction, label) {
         '</span></a>'
     : '<span class="pager-card pager-empty" aria-hidden="true"></span>'
 }
+function setActiveSection(id) {
+  if (!id) return
+  activeSection = id
+  for (const button of document.querySelectorAll(
+    '#articleToc [data-target], .article-toc-mobile [data-target]',
+  )) {
+    const active = button.dataset.target === id
+    button.classList.toggle('active', active)
+    if (active) button.setAttribute('aria-current', 'true')
+    else button.removeAttribute('aria-current')
+  }
+}
+function scheduleReadingUpdate() {
+  if (reading && !readingFrame) readingFrame = requestAnimationFrame(updateScrollUI)
+}
+function updateScrollUI() {
+  readingFrame = 0
+  if (!reading) return
+  const max = document.documentElement.scrollHeight - window.innerHeight
+  const atEnd = max > 0 && window.scrollY >= max - 1
+  const ratio = max <= 0 || atEnd ? 1 : Math.max(0, window.scrollY / max)
+  progressBar()?.style.setProperty('width', (ratio * 100).toFixed(1) + '%')
+  if (!tocHeadings.length) return
+  // Find the last heading above the reading line. A short final section may never reach it.
+  const line = window.innerHeight * 0.28
+  let low = 0
+  let high = tocHeadings.length
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (tocHeadings[mid].getBoundingClientRect().top <= line) low = mid + 1
+    else high = mid
+  }
+  const current = atEnd ? tocHeadings.at(-1) : tocHeadings[Math.max(0, low - 1)]
+  if (current.id !== activeSection) setActiveSection(current.id)
+}
+function sectionButton(heading, index) {
+  return (
+    '<button type="button" data-action="scrollToSection" data-target="' +
+    heading.id +
+    '"><span class="toc-index">' +
+    String(index + 1).padStart(2, '0') +
+    '</span><span>' +
+    esc(heading.textContent) +
+    '</span></button>'
+  )
+}
+function setupArticleToc() {
+  const headings = [...postView.querySelectorAll('.note h3')]
+  headings.forEach((heading, index) => {
+    heading.id = 'sec-' + index
+  })
+  if (!headings.length) {
+    articleToc?.replaceChildren()
+    articleToc?.setAttribute('hidden', '')
+    return
+  }
+  const items = headings.map(sectionButton).join('')
+  articleToc.innerHTML =
+    '<p class="toc-title">目录</p><nav aria-label="文章目录">' + items + '</nav>'
+  articleToc.hidden = false
+  postView
+    .querySelector('.article-shell')
+    ?.insertAdjacentHTML(
+      'beforebegin',
+      '<details class="article-toc-mobile glass"><summary><span>文章目录</span><small>' +
+        headings.length +
+        ' 个章节</small></summary><nav aria-label="文章目录">' +
+        items +
+        '</nav></details>',
+    )
+  tocHeadings = headings
+}
+function clearArticleChrome() {
+  articleResize.disconnect()
+  window.removeEventListener('scroll', scheduleReadingUpdate)
+  window.removeEventListener('resize', scheduleReadingUpdate)
+  cancelAnimationFrame(readingFrame)
+  readingFrame = 0
+  tocHeadings = []
+  activeSection = ''
+  reading = false
+  articleToc?.replaceChildren()
+  articleToc?.setAttribute('hidden', '')
+  readProgress?.replaceChildren()
+  readProgress?.setAttribute('hidden', '')
+  for (const toc of postView.querySelectorAll('.article-toc-mobile')) toc.remove()
+}
+function scrollToSection(button) {
+  const target = button && document.getElementById(button.dataset.target || '')
+  if (!target || !postView.contains(target)) return
+  const details = button.closest('details')
+  if (details) details.open = false
+  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  target.scrollIntoView({ behavior, block: 'start' })
+  setActiveSection(target.id)
+}
 function route() {
   const id = currentPostId()
+  document.body.classList.toggle('is-article', id !== null)
   if (id === null) {
+    clearArticleChrome()
     hero.hidden = false
     panel.hidden = false
     postView.hidden = true
     homeNav.classList.add('active')
     document.title = data.name + "'s Blog"
+    document.dispatchEvent(new Event('blog:route'))
     return
   }
   hero.hidden = true
   panel.hidden = true
   postView.hidden = false
   homeNav.classList.remove('active')
+  clearArticleChrome()
   const posts = visible()
   const index = posts.findIndex((p) => p.id === id)
   if (index === -1) {
@@ -111,6 +232,7 @@ function route() {
       '<p>它可能已被删除、转为草稿，或者链接里的编号有误。</p>' +
       '<button class="pill primary" data-action="home">返回首页</button>' +
       '</div>'
+    scrollTo(0, 0)
   } else {
     const p = posts[index]
     document.title = p.title + ' · ' + data.name + "'s Blog"
@@ -128,7 +250,7 @@ function route() {
       '</div>' +
       '<div class="article-shell glass">' +
       '<div class="article-head">' +
-      meta(p) +
+      meta(p, true) +
       '<h1>' +
       esc(p.title) +
       '</h1>' +
@@ -142,8 +264,16 @@ function route() {
       pagerLink(next, 'next', '下一篇 →') +
       '</nav>' +
       '<div class="article-foot"><button class="pill" data-action="home">返回首页</button></div>'
+    setupArticleToc()
+    reading = true
+    articleResize.observe(postView)
+    window.addEventListener('scroll', scheduleReadingUpdate, { passive: true })
+    window.addEventListener('resize', scheduleReadingUpdate)
+    if (readProgress) readProgress.hidden = false
+    scrollTo(0, 0)
+    updateScrollUI()
   }
-  scrollTo(0, 0)
+  document.dispatchEvent(new Event('blog:route'))
 }
 function home() {
   // Clearing the hash this way works on http(s) pages; some file:// browsers reject
@@ -236,7 +366,6 @@ function about() {
         : '<div class="tools"><button class="pill" data-action="profile">编辑资料</button><button class="pill" data-action="importOld">导入旧博客</button><button class="pill" data-action="download">导出阅读版网页</button></div>'),
   )
 }
-
 export {
   layout,
   filter,
@@ -249,4 +378,5 @@ export {
   currentPostId,
   route,
   copyLink,
+  scrollToSection,
 }

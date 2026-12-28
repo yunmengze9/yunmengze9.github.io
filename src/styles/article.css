@@ -24,6 +24,7 @@
   margin: 0 auto;
   padding: clamp(22px, 4.2vw, 46px);
   border-radius: 26px;
+  background-color: #0b1433ee;
 }
 .article-head {
   padding-bottom: 22px;
@@ -32,6 +33,9 @@
 }
 .article-head .meta {
   padding-right: 0;
+}
+.article-head .read-time {
+  color: #9fb5d9;
 }
 .article-head h1,
 .article-missing h1 {
@@ -57,6 +61,7 @@
   margin-top: 28px;
   font-size: 19px;
   line-height: 1.55;
+  scroll-margin-top: 18px;
 }
 .article-shell .note ul {
   margin: 14px 0;
@@ -178,4 +183,63 @@ a.pager-card.glass:focus-visible {
 }
 .article-missing .pill {
   margin-top: 22px;
+}
+/* Desktop chapter list in the sticky rail. */
+.rail-toc.glass {
+  padding: 14px 12px;
+  border-radius: 22px;
+}
+.rail-toc .toc-title {
+  padding: 0 10px 8px;
+  color: #9fb5d9;
+  font: 600 11px/1.4 var(--mono);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.rail-toc nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail-toc nav button,
+.article-toc-mobile nav button {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid transparent;
+  color: #c6d1ea;
+  text-align: left;
+  white-space: normal;
+}
+.rail-toc nav button {
+  padding: 7px 10px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.rail-toc nav button:hover,
+.article-toc-mobile nav button:hover {
+  color: #fff;
+  background-color: #ffffff10;
+}
+.rail-toc nav button.active,
+.article-toc-mobile nav button.active {
+  color: #edfcff;
+  border-color: #94d6ff57;
+  background: linear-gradient(140deg, #6aceff3d, #7877ff41);
+  box-shadow: inset 0 1px 2px #b7e8ff57;
+  text-shadow: 0 0 10px #72dfff7d;
+}
+.rail-toc .toc-index,
+.article-toc-mobile .toc-index {
+  flex: none;
+  color: #8ea4c9;
+  font: 500 10px/1.6 var(--mono);
+}
+.rail-toc nav button.active .toc-index,
+.article-toc-mobile nav button.active .toc-index {
+  color: var(--blue);
+}
+.article-toc-mobile {
+  display: none;
 }

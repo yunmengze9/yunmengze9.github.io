@@ -20,6 +20,19 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         return [img.naturalWidth, img.naturalHeight, img.src.startsWith('data:image/svg+xml;')]
       })
       if (size.join() !== '2172,724,true') throw Error('missing offline banner')
+      const hero = await p.locator('.hero').evaluate((section) => {
+        const art = section.querySelector('img.art')
+        const box = section.getBoundingClientRect()
+        const artBox = art.getBoundingClientRect()
+        return {
+          ratio: box.width / box.height,
+          fill: artBox.width / box.width,
+          heightGap: box.height - artBox.height,
+        }
+      })
+      if (Math.abs(hero.ratio - 3) > 0.06) throw Error('hero ratio ' + hero.ratio)
+      if (hero.fill < 0.99) throw Error('hero art not full width ' + hero.fill)
+      if (Math.abs(hero.heightGap - 2) > 1) throw Error('hero height ' + hero.heightGap)
       const offline = await p.evaluate(() =>
         getComputedStyle(document.body, '::before').backgroundImage.includes(
           'data:image/jpeg;base64,',
@@ -33,6 +46,10 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await p.locator('.panel').waitFor({ state: 'visible' })
       if (await p.locator('#postView').isVisible()) throw Error('post view visible at home')
       if (new URL(p.url()).hash) throw Error('home still has a hash ' + p.url())
+      if (await p.evaluate(() => document.body.classList.contains('is-article')))
+        throw Error('article body class at home')
+      if (!(await p.locator('#readProgress').isHidden())) throw Error('progress visible at home')
+      if (!(await p.locator('#articleToc').isHidden())) throw Error('toc visible at home')
       if (
         !(await p
           .locator('nav button[data-action="home"]')
@@ -46,6 +63,11 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (!(await p.locator('#postView').isVisible())) throw Error('post view hidden')
       if (await p.locator('.hero').isVisible()) throw Error('hero visible on article page')
       if (await p.locator('.panel').isVisible()) throw Error('panel visible on article page')
+      if (!(await p.evaluate(() => document.body.classList.contains('is-article'))))
+        throw Error('article body class missing')
+      if (await p.locator('#readProgress').isHidden()) throw Error('progress hidden on article')
+      if (!/约 \d+ 分钟阅读/.test(await p.locator('.article-head .meta').innerText()))
+        throw Error('reading time missing')
       if (!/^#post-\d+$/.test(new URL(p.url()).hash)) throw Error('article hash ' + p.url())
       if (!(await p.title()).includes(title)) throw Error('article title ' + (await p.title()))
       if (
@@ -57,20 +79,95 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     }
     p.setDefaultTimeout(4000)
     p.on('pageerror', (e) => errors.push(e))
+    await p.addInitScript(() => {
+      document.addEventListener(
+        'DOMContentLoaded',
+        () => {
+          window.entryDelays = document
+            .getAnimations()
+            .filter((animation) => animation.id === 'page-entry')
+            .map((animation) => animation.effect.getTiming().delay)
+        },
+        { once: true },
+      )
+    })
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
     await p.goto(url.pathToFileURL(process.cwd() + '/index.html').href)
     await checkHero()
-    await p.waitForTimeout(450)
+    if (await p.locator('#musicPanel').isHidden()) throw Error('desktop music panel hidden')
+    if ((await p.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
+      throw Error('desktop music aria')
+    if (!(await p.locator('#musicPanel').evaluate((panel) => panel.closest('.rail') !== null)))
+      throw Error('music panel not in rail')
+    const desktopRail = await p.locator('.rail').boundingBox()
+    const desktopStage = await p.locator('.stage').boundingBox()
+    if (!desktopRail || !desktopStage || desktopStage.x <= desktopRail.x + desktopRail.width - 1)
+      throw Error('desktop two column layout')
+    if (!(await p.evaluate(() => new Set(window.entryDelays).size > 1)))
+      throw Error('missing staggered page entry')
+    await p.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.id === 'page-entry')
+          .map((animation) => animation.finished),
+      ),
+    )
     await p.screenshot({ path: 'artifacts/preview.jpg', fullPage: true, quality: 93 })
     await p.setViewportSize({ width: 390, height: 850 })
+    await p.locator('#musicPanel').waitFor({ state: 'hidden' })
+    if (!(await p.locator('#musicPanel').isHidden())) throw Error('mobile music panel visible')
+    if ((await p.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
+      throw Error('mobile music aria')
+    if (
+      !(await p.locator('.rail').evaluate((rail) => getComputedStyle(rail).display === 'contents'))
+    )
+      throw Error('mobile rail not display contents')
     await p.screenshot({ path: 'artifacts/mobile.jpg' })
     await p.click('#listView')
     await p.locator('#posts.list').waitFor()
     await p.click('#grid')
-    for (const width of [320, 390, 720, 768, 900, 1200]) {
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.reload()
+    if (await p.evaluate(() => window.entryDelays.length))
+      throw Error('motion on reduced-motion reload')
+    if ((await p.locator('[data-action="about"]').count()) !== 1)
+      throw Error('duplicate about entry')
+    for (const width of [320, 390, 720, 768, 900, 959, 960, 961, 962, 1200, 1360]) {
       await p.setViewportSize({ width, height: 850 })
+      await checkHero()
+      await p.waitForFunction(() => {
+        const footer = document.querySelector('#footer')
+        const box = footer.getBoundingClientRect()
+        const desktop = innerWidth > 960
+        return (
+          footer.parentElement === document.body &&
+          Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1 &&
+          Math.abs(box.bottom + scrollY - document.documentElement.scrollHeight) < 2 &&
+          Boolean(document.querySelector('#musicToggle').offsetWidth) !== desktop &&
+          Boolean(document.querySelector('#musicPanel #musicFold').offsetWidth) === desktop
+        )
+      })
+      await p.waitForFunction(() =>
+        ['header nav', '#filters', '.switch'].every((selector) => {
+          const group = document.querySelector(selector)
+          const selected = group.querySelector('.active,[aria-pressed=true]')
+          const vertical = selector === 'header nav' && innerWidth > 960
+          const style = getComputedStyle(group, '::before')
+          const [x, y] = style.translate.split(' ').map(parseFloat)
+          return (
+            group.classList.contains('is-vertical') === vertical &&
+            Math.abs((vertical ? y : x) - (vertical ? selected.offsetTop : selected.offsetLeft)) <=
+              1 &&
+            Math.abs(parseFloat(style.width) - selected.offsetWidth) <= 1 &&
+            Math.abs(parseFloat(style.height) - selected.offsetHeight) <= 1
+          )
+        }),
+      )
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error('overflow ' + width)
     }
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
     await p.setViewportSize({ width: 390, height: 850 })
     const click = (t) => p.getByText(t, { exact: true }).first().click()
     const categories = ['学习笔记', '项目开发', '日常生活', '兴趣分享']
@@ -203,7 +300,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       throw Error('thumb is not the first image')
     if (helloThumbInfo.alt !== '') throw Error('thumb alt')
     // Card and list views both keep the thumbnail, at every common width.
-    for (const width of [320, 390, 720, 1200]) {
+    for (const width of [320, 390, 720, 900, 960, 1200]) {
       await p.setViewportSize({ width, height: 850 })
       const thumb = p.locator('.post').filter({ hasText: 'hello' }).locator('.post-thumb img')
       if (!(await thumb.isVisible())) throw Error('grid thumb hidden ' + width)
@@ -215,7 +312,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (!(await thumb.isVisible())) throw Error('list thumb hidden ' + width)
       const listThumb = p.locator('.post').filter({ hasText: 'hello' }).locator('.post-thumb')
       const box = await listThumb.boundingBox()
-      const size = width > 720 ? [128, 80] : [84, 58]
+      const size = width > 960 ? [128, 80] : [84, 58]
       if (!box || Math.abs(box.width - size[0]) > 1 || Math.abs(box.height - size[1]) > 1)
         throw Error('list thumb size ' + width + ' ' + JSON.stringify(box))
       await thumb.evaluate((img) => img.decode())
@@ -229,6 +326,10 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     if (!/^#post-\d+$/.test(helloLink || '')) throw Error('post link ' + helloLink)
     await click('hello')
     await checkArticle('hello')
+    if (!(await p.locator('#articleToc').evaluate((toc) => toc.hidden)))
+      throw Error('toc shown without headings')
+    if ((await p.locator('.article-toc-mobile').count()) !== 0)
+      throw Error('mobile toc rendered without headings')
     if (new URL(p.url()).hash !== helloLink) throw Error('post hash mismatch')
     if (!(await p.locator('#postView article').innerText()).includes('<test>'))
       throw Error('article body')
@@ -261,6 +362,17 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     const f = await (await d).path()
     const exportedHtml = fs.readFileSync(f, 'utf8')
     if (exportedHtml.includes('secret123')) throw Error('private')
+    if (/<body[^>]*class="[^"]*is-article/.test(exportedHtml))
+      throw Error('exported body keeps is-article')
+    const exportedToc = exportedHtml.match(/<section id="articleToc"[^>]*>([\s\S]*?)<\/section>/)
+    if (!exportedToc) throw Error('exported toc missing')
+    if (exportedToc[1].trim()) throw Error('exported toc not cleared')
+    if (!/\bhidden(?:="")?(?:\s|>)/.test(exportedToc[0])) throw Error('exported toc not hidden')
+    const exportedProgress = exportedHtml.match(/<div id="readProgress"[^>]*>([\s\S]*?)<\/div>/)
+    if (!exportedProgress) throw Error('exported progress missing')
+    if (exportedProgress[1].trim()) throw Error('exported progress not cleared')
+    if (!/\bhidden(?:="")?(?:\s|>)/.test(exportedProgress[0]))
+      throw Error('exported progress not hidden')
     if (!exportedHtml.includes("<title>Yun's Blog</title>")) throw Error('exported title')
     if (!exportedHtml.includes('<section id="postView" hidden=""></section>'))
       throw Error('exported post view')
@@ -293,7 +405,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await exportedImage.evaluate((img) => img.decode())
     const exportedSrc = await exportedImage.getAttribute('src')
     if (!exportedSrc.startsWith('data:image/png;base64,')) throw Error('exported image')
-    for (const width of [320, 390, 720, 768, 900, 1200, 1360]) {
+    for (const width of [320, 390, 720, 768, 900, 960, 1200, 1360]) {
       await p.setViewportSize({ width, height: 850 })
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error('article overflow ' + width)
@@ -353,6 +465,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await checkPictures()
       await p.reload()
       await checkArticle('updated')
+      if (!(await p.evaluate(() => window.entryDelays.length))) throw Error('missing article entry')
       await checkPictures()
       await p.goBack()
       await checkHome()
@@ -432,7 +545,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await checkArticle('test3')
     await p.goBack()
     await checkArticle('test4')
-    for (const width of [320, 390, 720]) {
+    for (const width of [320, 390, 720, 768, 900, 960, 1200, 1360]) {
       await p.setViewportSize({ width, height: 850 })
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error('legacy article overflow ' + width)
@@ -461,7 +574,19 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await p.goto(url.pathToFileURL(process.cwd() + '/site/index.html').href)
     await checkHero()
     if (await p.locator('#write').count()) throw Error('public editor')
+    await p.screenshot({
+      path: 'artifacts/reader-mobile.jpg',
+      fullPage: true,
+      animations: 'disabled',
+      quality: 93,
+    })
     await p.setViewportSize({ width: 1360, height: 920 })
+    await p.screenshot({
+      path: 'artifacts/reader.jpg',
+      fullPage: true,
+      animations: 'disabled',
+      quality: 93,
+    })
     const first = p.locator('.post').first()
     if (await first.count()) {
       await first.hover()
@@ -585,7 +710,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     // Music player: local preview, playback across routes and clean export state.
     const wav = (() => {
       const sampleRate = 8000
-      const samples = Math.round(sampleRate * 0.25)
+      const samples = sampleRate * 60
       const data = Buffer.alloc(samples, 0x80)
       const header = Buffer.alloc(44)
       header.write('RIFF', 0)
@@ -603,6 +728,20 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       header.writeUInt32LE(data.length, 40)
       return Buffer.concat([header, data])
     })()
+    const tocParagraphs = (section, count) =>
+      Array.from(
+        { length: count },
+        (_, index) =>
+          section + '正文段落 ' + (index + 1) + '，用于测试长文章滚动、阅读进度与目录跳转。',
+      )
+    const tocArticleBody = [
+      '### 第一节 起点',
+      ...tocParagraphs('第一节', 14),
+      '### 第二节 推进',
+      ...tocParagraphs('第二节', 14),
+      '### 第三节 收束',
+      ...tocParagraphs('第三节', 10),
+    ].join('\n\n')
     const musicContext = await b.newContext({ viewport: { width: 1360, height: 920 } })
     try {
       const music = await musicContext.newPage()
@@ -619,25 +758,46 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         window.Audio.prototype = NativeAudio.prototype
       })
       await music.goto(indexUrl)
-      await music.evaluate(() =>
-        localStorage.setItem(
-          'yun-blog-1',
-          JSON.stringify({
-            name: 'Music',
-            bio: 'music test',
-            about: 'music test',
-            posts: [
-              {
-                id: 501,
-                title: '音乐测试文章',
-                body: '正文内容',
-                date: '2026-12-27',
-                cat: '学习笔记',
-                draft: false,
-              },
-            ],
-          }),
-        ),
+      await music.evaluate(
+        (body) =>
+          localStorage.setItem(
+            'yun-blog-1',
+            JSON.stringify({
+              name: 'Music',
+              bio: 'music test',
+              about: 'music test',
+              posts: [
+                {
+                  id: 501,
+                  title: '音乐测试文章',
+                  body,
+                  date: '2026-12-27',
+                  cat: '学习笔记',
+                  draft: false,
+                },
+                {
+                  id: 502,
+                  title: '同名章节',
+                  body: [
+                    '### 重复',
+                    ...body.split('### 第二节')[0].split('\n').slice(1),
+                    '### 重复',
+                    '结束。',
+                  ].join('\n'),
+                  date: '2026-12-26',
+                  cat: '学习笔记',
+                },
+                {
+                  id: 503,
+                  title: '短文',
+                  body: '正文',
+                  date: '2026-12-25',
+                  cat: '学习笔记',
+                },
+              ],
+            }),
+          ),
+        tocArticleBody,
       )
       await music.reload()
       await music.locator('.post').first().waitFor()
@@ -647,6 +807,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
           return audio
             ? {
                 paused: audio.paused,
+                src: audio.currentSrc,
                 duration: audio.duration,
                 currentTime: audio.currentTime,
                 muted: audio.muted,
@@ -655,15 +816,15 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
             : null
         })
 
-      // 1. Toggle, configured playlist with album cover, and the local preview button.
+      // 1. Desktop persistent panel, collapsed playlist drawer, album cover and preview button.
       if ((await music.locator('#musicToggle').count()) !== 1) throw Error('music toggle')
-      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
-        throw Error('music initial expanded')
-      if (!(await music.locator('#musicPanel').isHidden())) throw Error('music panel initial')
-      await music.click('#musicToggle')
-      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'true')
-        throw Error('music expanded')
-      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music panel visible')
+      if (await music.locator('#musicPanel').isHidden()) throw Error('desktop music panel hidden')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
+        throw Error('music desktop expanded')
+      if (
+        !(await music.locator('#musicPanel').evaluate((panel) => panel.closest('.rail') !== null))
+      )
+        throw Error('music panel outside rail')
       const firstTitle = await music.locator('#musicTitle').innerText()
       if (!firstTitle || firstTitle === '暂未添加曲目') throw Error('configured playlist missing')
       const coverImg = music.locator('#musicPanel .music-cover-img')
@@ -671,11 +832,52 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await coverImg.evaluate((img) => img.decode())
       if ((await music.locator('#musicList .music-item').count()) < 4)
         throw Error('configured playlist count')
+      if (await music.locator('#musicDrawer').isVisible()) throw Error('music drawer initial open')
+      if ((await music.locator('#musicListToggle').getAttribute('aria-expanded')) !== 'false')
+        throw Error('music drawer initial expanded')
+      if (await music.locator('#musicPick').isVisible())
+        throw Error('music picker visible while collapsed')
+      await music.click('#musicListToggle')
+      if (!(await music.locator('#musicDrawer').isVisible()))
+        throw Error('music drawer does not open')
+      if ((await music.locator('#musicListToggle').getAttribute('aria-expanded')) !== 'true')
+        throw Error('music drawer expanded')
+      if (await music.locator('#musicPick').isHidden()) throw Error('music picker hidden')
       const pickButton = music.getByRole('button', { name: '本地试听', exact: true })
       if ((await pickButton.count()) !== 1) throw Error('music pick button')
       if (await music.locator('audio').count()) throw Error('audio element in DOM')
+      // On desktop, #musicFold expands/collapses details but never hides the rail panel.
+      const fold = music.locator('#musicPanel .music-head #musicFold')
+      if ((await fold.getAttribute('aria-label')) !== '收起播放器') throw Error('fold label')
+      const foldPosition = () =>
+        fold.evaluate((button) => [button.offsetLeft, button.offsetTop].join())
+      const expandedPosition = await foldPosition()
+      await music.click('#musicFold')
+      if (
+        (await fold.getAttribute('aria-label')) !== '展开播放器' ||
+        (await foldPosition()) !== expandedPosition
+      )
+        throw Error('fold control moved or mislabeled')
+      if (await music.locator('#musicPanel').isHidden()) throw Error('desktop toggle hid the panel')
+      if (
+        !(await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact')))
+      )
+        throw Error('desktop compact mode')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'false')
+        throw Error('desktop compact expanded')
+      await music.click('#musicFold')
+      if (
+        await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact'))
+      )
+        throw Error('desktop expand mode')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
+        throw Error('desktop expanded')
 
-      // 2. Inject a valid 0.25s silent WAV through the hidden file input.
+      // 2. Keep the same silent WAV playing throughout navigation and export.
       const chooserPromise = music.waitForEvent('filechooser')
       await pickButton.click()
       const chooser = await chooserPromise
@@ -691,7 +893,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await music.waitForFunction(() => !document.querySelector('#musicSeek').disabled)
       if (!(await music.locator('#musicArtist').innerText()).includes('本地音频'))
         throw Error('music local artist')
-      if (!(await music.locator('#musicDuration').innerText()).includes('00:01'))
+      if (!(await music.locator('#musicDuration').innerText()).includes('01:00'))
         throw Error('music duration label')
       if ((await music.locator('#musicList .music-item.is-current').count()) !== 1)
         throw Error('music playlist highlight')
@@ -706,7 +908,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await music.waitForFunction(
         () => window.__musicAudios?.[0] && !window.__musicAudios[0].paused,
       )
-      await music.locator('#musicToggle.is-playing').waitFor()
+      await music.locator('#musicPanel.is-playing').waitFor()
       if ((await music.locator('#musicPlay').getAttribute('aria-label')) !== '暂停')
         throw Error('music pause label')
       if (await music.locator('audio').count()) throw Error('audio element inserted')
@@ -751,11 +953,114 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (Number(await music.locator('#musicVolume').inputValue()) !== 0.35)
         throw Error('music volume slider')
 
-      // 4. Escape / outside click close the panel; playback survives route changes.
+      // 4. Article route: compact player, TOC, progress and playback survive every switch.
       await music.click('#musicPlay')
       await music.waitForFunction(
         () => window.__musicAudios?.[0] && !window.__musicAudios[0].paused,
       )
+      const beforeNavigation = await audioState()
+      await music.evaluate(() => {
+        window.__musicAudios[0].addEventListener('pause', () => {
+          window.__unexpectedPause = true
+        })
+      })
+      await music.getByText('音乐测试文章', { exact: true }).click()
+      await music.locator('#postView article').waitFor()
+      if (new URL(music.url()).hash !== '#post-501') throw Error('music article route')
+      if ((await audioState()).paused) throw Error('music paused in article')
+      if ((await music.evaluate(() => window.__musicAudios.length)) !== 1)
+        throw Error('multiple audio instances')
+      if (!(await music.evaluate(() => document.body.classList.contains('is-article'))))
+        throw Error('music article body class')
+      if (await music.locator('#musicPanel').isHidden()) throw Error('article music panel hidden')
+      if (
+        !(await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact')))
+      )
+        throw Error('article music not compact')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'false')
+        throw Error('article compact expanded')
+      if (!/约 \d+ 分钟阅读/.test(await music.locator('.article-head .meta').innerText()))
+        throw Error('article reading time')
+      if (
+        !(await music
+          .locator('#musicToggle')
+          .evaluate((button) => button.classList.contains('is-playing')))
+      )
+        throw Error('music toggle in article')
+      // Desktop TOC renders from the h3 headings and jumps smoothly.
+      if (await music.locator('#articleToc').isHidden()) throw Error('desktop toc hidden')
+      const tocButtons = music.locator('#articleToc [data-action="scrollToSection"]')
+      if ((await tocButtons.count()) !== 3) throw Error('desktop toc count')
+      if (!(await tocButtons.nth(1).innerText()).includes('第二节'))
+        throw Error('desktop toc label')
+      if (await music.locator('.article-toc-mobile').isVisible())
+        throw Error('mobile toc visible on desktop')
+      if (await music.locator('#readProgress').isHidden()) throw Error('article progress hidden')
+      await music.evaluate(() => scrollTo(0, 0))
+      await tocButtons.nth(1).click()
+      await music.waitForFunction(() => window.scrollY > 100)
+      await music.waitForFunction(
+        () => document.querySelector('#articleToc button.active')?.dataset.target === 'sec-1',
+      )
+      const progressWidth = await music
+        .locator('#readProgress span')
+        .evaluate((bar) => parseFloat(bar.style.width))
+      if (!(progressWidth > 0)) throw Error('progress did not advance ' + progressWidth)
+      const activeHeading = await music.locator('#postView .note h3#sec-1').evaluate((heading) => ({
+        top: heading.getBoundingClientRect().top,
+        viewport: innerHeight,
+      }))
+      if (activeHeading.top < 0 || activeHeading.top > activeHeading.viewport * 0.6)
+        throw Error('toc jump did not land on section ' + activeHeading.top)
+      await music.click('#musicFold')
+      if (
+        await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact'))
+      )
+        throw Error('article player did not expand')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
+        throw Error('article expanded aria')
+      // Breakpoint switch: desktop rail -> mobile popup, audio untouched.
+      await music.setViewportSize({ width: 390, height: 850 })
+      await music.locator('#musicPanel').waitFor({ state: 'hidden' })
+      if (!(await music.locator('#musicPanel').isHidden()))
+        throw Error('mobile popup visible after resize')
+      if ((await audioState()).paused) throw Error('music paused after mobile resize')
+      if ((await music.evaluate(() => window.__musicAudios.length)) !== 1)
+        throw Error('multiple audio instances after resize')
+      if (await music.locator('#articleToc').isVisible())
+        throw Error('desktop toc visible on mobile')
+      const mobileToc = music.locator('.article-toc-mobile')
+      if (!(await mobileToc.isVisible())) throw Error('mobile toc hidden')
+      await mobileToc.locator('summary').click()
+      if (!(await mobileToc.evaluate((details) => details.open)))
+        throw Error('mobile toc did not open')
+      const mobileTocButtons = mobileToc.locator('[data-action="scrollToSection"]')
+      if ((await mobileTocButtons.count()) !== 3) throw Error('mobile toc count')
+      await music.evaluate(() => scrollTo(0, 0))
+      await mobileTocButtons.nth(2).click()
+      await music.waitForFunction(() => window.scrollY > 100)
+      await music.waitForFunction(
+        () =>
+          document.querySelector('.article-toc-mobile button.active')?.dataset.target === 'sec-2',
+      )
+      if (await mobileToc.evaluate((details) => details.open))
+        throw Error('mobile toc stayed open after jump')
+      // Mobile popup: open, Escape, reopen, outside click.
+      await music.evaluate(() => scrollTo(0, 0))
+      await music.click('#musicToggle')
+      if (await music.locator('#musicPanel').isHidden()) throw Error('mobile music did not open')
+      if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'true')
+        throw Error('mobile music expanded')
+      if (
+        await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact'))
+      )
+        throw Error('mobile panel compact')
       await music.keyboard.press('Escape')
       if (!(await music.locator('#musicPanel').isHidden())) throw Error('music escape close')
       if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
@@ -768,20 +1073,26 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       )
         throw Error('music toggle after escape')
       await music.click('#musicToggle')
-      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music reopen')
-      await music.locator('.panel h2').click()
+      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music mobile reopen')
+      if (await fold.isVisible()) throw Error('duplicate mobile fold button')
+      await music.click('#musicPanel .music-close')
+      if (await music.locator('#musicPanel').isVisible()) throw Error('mobile close button')
+      await music.click('#musicToggle')
+      await music.locator('header.glass').click({ position: { x: 120, y: 5 } })
       if (!(await music.locator('#musicPanel').isHidden())) throw Error('music outside close')
       if ((await audioState()).paused) throw Error('music paused after outside click')
-      await music.getByText('音乐测试文章', { exact: true }).click()
-      await music.locator('#postView article').waitFor()
-      if (new URL(music.url()).hash !== '#post-501') throw Error('music article route')
-      if ((await audioState()).paused) throw Error('music paused in article')
+      // Back on desktop the article player returns to compact automatically.
+      await music.setViewportSize({ width: 1360, height: 920 })
+      await music.locator('#musicPanel').waitFor({ state: 'visible' })
+      if (await music.locator('#musicPanel').isHidden()) throw Error('desktop article panel hidden')
       if (
         !(await music
-          .locator('#musicToggle')
-          .evaluate((button) => button.classList.contains('is-playing')))
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact')))
       )
-        throw Error('music toggle in article')
+        throw Error('desktop article panel not compact')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'false')
+        throw Error('desktop article compact aria')
       await music.getByText('返回首页', { exact: true }).click()
       await music.locator('.hero').waitFor({ state: 'visible' })
       if ((await audioState()).paused) throw Error('music paused back home')
@@ -791,23 +1102,102 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
           .evaluate((button) => button.classList.contains('is-playing')))
       )
         throw Error('music toggle back home')
+      if (await music.locator('#articleToc').isVisible()) throw Error('toc visible back home')
+      if (await music.locator('#readProgress').isVisible())
+        throw Error('progress visible back home')
+      if (
+        await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact'))
+      )
+        throw Error('home player still compact')
+      if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
+        throw Error('home player not expanded')
 
-      // 5. Expanded panel never causes horizontal overflow.
+      // Switch between articles with duplicate headings and no headings.
+      for (const id of [502, 503, 502, 503]) {
+        await music.evaluate((id) => {
+          location.hash = 'post-' + id
+        }, id)
+        await music.locator('#postView h1', { hasText: id === 502 ? '同名章节' : '短文' }).waitFor()
+        if ((await tocButtons.count()) !== (id === 502 ? 2 : 0)) throw Error('stale toc')
+      }
+      await music.waitForFunction(
+        () => document.querySelector('#readProgress span').style.width === '100%',
+      )
+      await music.evaluate(() => {
+        const img = new Image()
+        document.querySelector('.note').append(img)
+        img.src =
+          'data:image/svg+xml,' +
+          encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="1800"/>')
+      })
+      await music.waitForFunction(
+        () => document.querySelector('#readProgress span').style.width === '0%',
+      )
+      await music.evaluate(() => {
+        location.hash = 'post-502'
+      })
+      await tocButtons.nth(1).click()
+      await music.waitForFunction(
+        () =>
+          document.querySelector('#readProgress span').style.width === '100%' &&
+          document.querySelector('#articleToc button.active')?.dataset.target === 'sec-1',
+      )
+      await music.locator('header [data-action="about"]').click()
+      const tocDownload = music.waitForEvent('download')
+      await music.getByText('导出阅读版网页', { exact: true }).click()
+      const tocHtml = fs.readFileSync(await (await tocDownload).path(), 'utf8')
+      if (
+        !/<section id="articleToc"[^>]*hidden[^>]*><\/section>/.test(tocHtml) ||
+        !tocHtml.includes('<section id="postView" hidden=""></section>')
+      )
+        throw Error('live toc leaked into export')
+      await music.keyboard.press('Escape')
+      await music.locator('header nav [data-action="home"]').click()
+
+      // 5. Both music layouts stay inside the viewport at every common width.
+      for (const width of [1200, 1360]) {
+        await music.setViewportSize({ width, height: 850 })
+        if (await music.locator('#musicPanel').isHidden())
+          throw Error('desktop music hidden ' + width)
+        if (await music.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+          throw Error('music overflow ' + width)
+      }
+      await music.setViewportSize({ width: 390, height: 850 })
+      await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       await music.click('#musicToggle')
       await music.locator('#musicPanel').waitFor({ state: 'visible' })
-      for (const width of [320, 390, 720, 1200]) {
-        await music.setViewportSize({ width, height: 850 })
+      if (await music.locator('#musicDrawer').isHidden()) await music.click('#musicListToggle')
+      for (const [width, height] of [
+        [320, 568],
+        [375, 667],
+        [667, 320],
+        ...[320, 390, 720, 768, 900, 960].map((w) => [w, 850]),
+      ]) {
+        await music.setViewportSize({ width, height })
+        await music.waitForFunction(() => {
+          const box = document.querySelector('#musicPanel').getBoundingClientRect()
+          return box.top >= 0 && box.bottom <= innerHeight - 10 && box.height > 0
+        })
         if (await music.locator('#musicPanel').isHidden()) throw Error('music hidden ' + width)
         if (await music.evaluate(() => document.documentElement.scrollWidth > innerWidth))
           throw Error('music overflow ' + width)
       }
       await music.setViewportSize({ width: 1360, height: 920 })
+      await music.locator('#musicPanel').waitFor({ state: 'visible' })
 
-      // 6. Export with the panel open and a local track loaded: nothing leaks.
+      // 6. Export with the panel collapsed and a local track loaded: nothing leaks.
+      await music.click('#musicFold')
+      if (
+        !(await music
+          .locator('#musicPanel')
+          .evaluate((panel) => panel.classList.contains('is-compact')))
+      )
+        throw Error('music compact before export')
       await music.getByText('关于', { exact: true }).first().click()
       await music.locator('#modal').waitFor()
-      await music.evaluate(() => document.getElementById('musicToggle').click())
-      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music reopen for export')
+      if (!(await music.locator('#musicPanel').isVisible())) throw Error('music visible for export')
       const musicDownload = music.waitForEvent('download')
       await music.getByText('导出阅读版网页', { exact: true }).click()
       const musicExport = fs.readFileSync(await (await musicDownload).path(), 'utf8')
@@ -816,6 +1206,8 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (musicExportPanel[1].trim()) throw Error('music panel not cleared in export')
       if (!/\bhidden(?:="")?(?:\s|>)/.test(musicExportPanel[0]))
         throw Error('music panel not hidden in export')
+      if (/is-playing|is-compact|is-expanded|is-list-open|is-open/.test(musicExportPanel[0]))
+        throw Error('music panel state leaked in export')
       const musicExportToggle = musicExport.match(/<button[^>]*id="musicToggle"[^>]*>/)
       if (!musicExportToggle) throw Error('music toggle missing from export')
       if (/is-playing/.test(musicExportToggle[0])) throw Error('music toggle playing in export')
@@ -823,6 +1215,13 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         throw Error('music toggle expanded in export')
       if (musicExport.includes('blob:')) throw Error('export still contains a blob URL')
       if ((await audioState()).paused) throw Error('music paused by export')
+      const afterNavigation = await audioState()
+      if (
+        afterNavigation.src !== beforeNavigation.src ||
+        afterNavigation.currentTime <= beforeNavigation.currentTime ||
+        (await music.evaluate(() => window.__unexpectedPause || window.__musicAudios.length !== 1))
+      )
+        throw Error('playback interrupted during navigation')
     } finally {
       await musicContext.close()
     }
