@@ -212,24 +212,93 @@ article.note {
   padding: 1px 6px;
   font: 0.9em var(--mono);
 }
-.note pre {
-  background: #050b20dc;
-  color: #e7effc;
-  padding: 16px 18px;
-  border-radius: 12px;
+.note .code-block {
+  max-width: 100%;
+  margin: 16px 0;
+  border-radius: 14px;
   border: 1px solid var(--line);
-  overflow: auto;
-  font: 13.5px/1.7 var(--mono);
+  background: #050b20e6;
+  box-shadow:
+    inset 0 1px 0 #ffffff10,
+    0 8px 24px #01041e38;
+  overflow: hidden;
 }
-.note pre small {
-  display: block;
-  color: var(--blue);
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+.note .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 7px 16px;
+  background: #0b1533d9;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+}
+.note .code-lang {
+  color: var(--blue);
+  font: 600 11px/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.6px;
+  user-select: none;
+}
+.note .code-copy,
+#editor .note .code-copy {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid #b6ccff2e;
+  background: #ffffff0a;
+  color: #c8d6f2;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+.note .code-copy:hover,
+#editor .note .code-copy:hover {
+  color: #fff;
+  background: #75beff24;
+  border-color: #94d6ff66;
+}
+.note .code-copy.is-copied,
+#editor .note .code-copy.is-copied {
+  color: var(--blue);
+  background: #5bc2ff1f;
+  border-color: #72c7fa73;
+}
+.note pre {
+  margin: 0;
+  max-height: 320px;
+  padding: 14px 18px;
+  color: #e7effc;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 2;
+  font: 13.5px/1.7 var(--mono);
+  scrollbar-width: thin;
+  scrollbar-color: #6e84b899 #050a1d80;
+}
+.note pre::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.note pre::-webkit-scrollbar-track {
+  background: #050a1d80;
+}
+.note pre::-webkit-scrollbar-thumb {
+  background: #6e84b878;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.note pre::-webkit-scrollbar-thumb:hover {
+  background: #8ea6deab;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.note pre::-webkit-scrollbar-corner {
+  background: transparent;
 }
 .note ul {
   padding-left: 22px;

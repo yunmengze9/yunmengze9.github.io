@@ -283,8 +283,11 @@ function openEditor(p) {
   const preview = $('preview')
   function refresh() {
     preview.innerHTML = note(area.value, images)
-    const text = preview.textContent.replace(/\s+/g, '')
-    $('count').textContent = [...text].length + ' 字'
+    let chars = [...preview.textContent.replace(/\s+/g, '')].length
+    for (const head of preview.querySelectorAll('.code-head')) {
+      chars -= [...head.textContent.replace(/\s+/g, '')].length
+    }
+    $('count').textContent = Math.max(0, chars) + ' 字'
     if (!area.value) preview.textContent = '正文预览'
   }
   function layout(toggle = false) {

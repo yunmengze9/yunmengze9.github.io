@@ -70,9 +70,11 @@
 .article-shell .note li {
   margin: 7px 0;
 }
+.article-shell .note .code-block {
+  margin: 18px 0;
+}
 .article-shell .note pre {
   max-width: 100%;
-  margin: 18px 0;
   font-size: 13px;
   line-height: 1.75;
 }

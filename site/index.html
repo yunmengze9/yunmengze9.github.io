@@ -1017,24 +1017,91 @@ article.note {
   padding: 1px 6px;
   font: 0.9em var(--mono);
 }
-.note pre {
-  background: #050b20dc;
-  color: #e7effc;
-  padding: 16px 18px;
-  border-radius: 12px;
+.note .code-block {
+  max-width: 100%;
+  margin: 16px 0;
+  border-radius: 14px;
   border: 1px solid var(--line);
-  overflow: auto;
-  font: 13.5px/1.7 var(--mono);
+  background: #050b20e6;
+  box-shadow: inset 0 1px 0 #ffffff10, 0 8px 24px #01041e38;
+  overflow: hidden;
 }
-.note pre small {
-  display: block;
-  color: var(--blue);
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+.note .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 7px 16px;
+  background: #0b1533d9;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+}
+.note .code-lang {
+  color: var(--blue);
+  font: 600 11px/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.6px;
+  user-select: none;
+}
+.note .code-copy,
+#editor .note .code-copy {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid #b6ccff2e;
+  background: #ffffff0a;
+  color: #c8d6f2;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+.note .code-copy:hover,
+#editor .note .code-copy:hover {
+  color: #fff;
+  background: #75beff24;
+  border-color: #94d6ff66;
+}
+.note .code-copy.is-copied,
+#editor .note .code-copy.is-copied {
+  color: var(--blue);
+  background: #5bc2ff1f;
+  border-color: #72c7fa73;
+}
+.note pre {
+  margin: 0;
+  max-height: 320px;
+  padding: 14px 18px;
+  color: #e7effc;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 2;
+  font: 13.5px/1.7 var(--mono);
+  scrollbar-width: thin;
+  scrollbar-color: #6e84b899 #050a1d80;
+}
+.note pre::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.note pre::-webkit-scrollbar-track {
+  background: #050a1d80;
+}
+.note pre::-webkit-scrollbar-thumb {
+  background: #6e84b878;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.note pre::-webkit-scrollbar-thumb:hover {
+  background: #8ea6deab;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.note pre::-webkit-scrollbar-corner {
+  background: transparent;
 }
 .note ul {
   padding-left: 22px;
@@ -1262,9 +1329,11 @@ body:has(#workspace) > :is(.app-shell, #footer, #readProgress) {
 .article-shell .note li {
   margin: 7px 0;
 }
+.article-shell .note .code-block {
+  margin: 18px 0;
+}
 .article-shell .note pre {
   max-width: 100%;
-  margin: 18px 0;
   font-size: 13px;
   line-height: 1.75;
 }
@@ -2307,9 +2376,15 @@ a.pager-card.glass:focus-visible {
     margin-top: 24px;
     font-size: 18px;
   }
-  .article-shell .note pre {
+  .article-shell .note .code-block {
     margin: 16px 0;
-    padding: 13px 14px;
+  }
+  .article-shell .note .code-head {
+    padding: 6px 9px 6px 13px;
+  }
+  .article-shell .note pre {
+    max-height: 260px;
+    padding: 12px 14px;
     font-size: 12.5px;
   }
   .article-shell .note ul {
@@ -3098,9 +3173,10 @@ header nav.has-selection.is-vertical::before {
       const line = lines[i], block = line.match(blockImage), fence = line.match(/^(```|~~~)(.*)$/);
       if (fence) {
         const code = [];
+        const lang = fence[2].trim();
         while (++i < lines.length && lines[i].trim() !== fence[1]) code.push(lines[i]);
         html.push(
-          "<pre>" + (fence[2] ? "<small>" + esc(fence[2]) + "</small>" : "") + esc(code.join("\n")) + "</pre>"
+          '<div class="code-block"><div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span><button type="button" class="code-copy" data-action="copyCode">复制代码</button></div><pre>' + esc(code.join("\n")) + "</pre></div>"
         );
       } else if (block) html.push(figure(block[1], block[2]));
       else if (/^#{1,3} /.test(line)) html.push("<h3>" + inline(line.replace(/^#+ /, "")) + "</h3>");
@@ -4172,7 +4248,7 @@ header nav.has-selection.is-vertical::before {
 
   // src/js/reader.js
   var filter = "全部";
-  var copyTimer;
+  var copyTimers = /* @__PURE__ */ new WeakMap();
   var hero = document.querySelector(".hero");
   var panel = document.querySelector(".panel");
   var postView = $("postView");
@@ -4433,37 +4509,51 @@ header nav.has-selection.is-vertical::before {
     q.focus();
     q.oninput();
   }
-  async function copyLink(button) {
-    const link = location.href;
-    let copied = false;
+  async function writeClipboard(text) {
     if (navigator.clipboard?.writeText)
       try {
-        await navigator.clipboard.writeText(link);
-        copied = true;
+        await navigator.clipboard.writeText(text);
+        return true;
       } catch {
       }
-    if (!copied) {
-      const area = document.createElement("textarea");
-      area.value = link;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      area.style.pointerEvents = "none";
-      document.body.append(area);
-      area.select();
-      try {
-        copied = document.execCommand("copy");
-      } catch {
-        copied = false;
-      }
-      area.remove();
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    area.style.pointerEvents = "none";
+    document.body.append(area);
+    area.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
     }
-    if (!copied) return;
+    area.remove();
+    return copied;
+  }
+  function flashCopied(button, idleLabel) {
     button.textContent = "已复制";
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => {
-      if (button.isConnected) button.textContent = "复制链接";
-    }, 1500);
+    button.classList.add("is-copied");
+    clearTimeout(copyTimers.get(button));
+    copyTimers.set(
+      button,
+      setTimeout(() => {
+        if (button.isConnected) {
+          button.textContent = idleLabel;
+          button.classList.remove("is-copied");
+        }
+      }, 1500)
+    );
+  }
+  async function copyLink(button) {
+    if (await writeClipboard(location.href)) flashCopied(button, "复制链接");
+  }
+  async function copyCode(button) {
+    const pre = button?.closest(".code-block")?.querySelector("pre");
+    if (!pre) return;
+    if (await writeClipboard(pre.textContent)) flashCopied(button, "复制代码");
   }
   function storageCard() {
     const info = getStorageInfo();
@@ -4856,8 +4946,11 @@ header nav.has-selection.is-vertical::before {
     const preview = $("preview");
     function refresh() {
       preview.innerHTML = note(area.value, images);
-      const text = preview.textContent.replace(/\s+/g, "");
-      $("count").textContent = [...text].length + " 字";
+      let chars = [...preview.textContent.replace(/\s+/g, "")].length;
+      for (const head of preview.querySelectorAll(".code-head")) {
+        chars -= [...head.textContent.replace(/\s+/g, "")].length;
+      }
+      $("count").textContent = Math.max(0, chars) + " 字";
       if (!area.value) preview.textContent = "正文预览";
     }
     function layout2(toggle2 = false) {
@@ -5679,6 +5772,7 @@ header nav.has-selection.is-vertical::before {
     close: () => modal.close(),
     openPost: () => modal.close(),
     copyLink,
+    copyCode,
     grid: () => layout(false),
     list: () => layout(true),
     choose: (button) => choose(button.textContent),

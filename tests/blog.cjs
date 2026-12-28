@@ -1617,6 +1617,72 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (idbExportHtml.includes('blob:')) throw Error('IDB export leaked blob URL')
       if (!idbExportHtml.includes('data:image/png;base64,'))
         throw Error('IDB export missing resolved base64 image')
+      await sp.keyboard.press('Escape')
+
+      // 8. 代码窗口专项测试：短代码紧凑自适应、长代码固定最大高度横纵滚动、顶部栏固定不滚走、一键复制纯代码
+      const longLines = Array.from(
+        { length: 28 },
+        (_, i) =>
+          `const line_${String(i + 1).padStart(2, '0')} = "${'A'.repeat(110)}" // 横向与纵向滚动测试`,
+      ).join('\n')
+      await sp.click('#write')
+      await sp.fill('#title', '代码窗口测试')
+      await sp.fill(
+        '#body',
+        '短代码：\n\n```python\nx = 1\n```\n\n长代码：\n\n```js\n' + longLines + '\n```',
+      )
+      await sp.getByRole('button', { name: '发布文章', exact: true }).click()
+      await sp.getByText('代码窗口测试', { exact: true }).click()
+      await sp.locator('#postView .code-block').nth(1).waitFor()
+      const codeMetrics = await sp.evaluate(() => {
+        const [shortBlock, longBlock] = [...document.querySelectorAll('#postView .code-block')]
+        const shortPre = shortBlock.querySelector('pre')
+        const longPre = longBlock.querySelector('pre')
+        const head = longBlock.querySelector('.code-head')
+        const beforeHead = head.getBoundingClientRect()
+        longPre.scrollTop = 140
+        longPre.scrollLeft = 90
+        const afterHead = head.getBoundingClientRect()
+        return {
+          shortHeight: shortPre.clientHeight,
+          shortVScroll: shortPre.scrollHeight > shortPre.clientHeight + 1,
+          longHeight: longPre.clientHeight,
+          longScrollHeight: longPre.scrollHeight,
+          longScrollWidth: longPre.scrollWidth,
+          longClientWidth: longPre.clientWidth,
+          scrolledTop: longPre.scrollTop,
+          scrolledLeft: longPre.scrollLeft,
+          headPinned:
+            Math.abs(beforeHead.top - afterHead.top) < 0.5 &&
+            Math.abs(beforeHead.left - afterHead.left) < 0.5,
+          langLabel: head.querySelector('.code-lang').textContent,
+        }
+      })
+      if (codeMetrics.shortHeight > 90 || codeMetrics.shortVScroll)
+        throw Error('short code block not compact ' + JSON.stringify(codeMetrics))
+      if (
+        codeMetrics.longHeight > 322 ||
+        codeMetrics.longHeight < 280 ||
+        codeMetrics.longScrollHeight <= codeMetrics.longHeight + 150 ||
+        codeMetrics.longScrollWidth <= codeMetrics.longClientWidth + 80 ||
+        codeMetrics.scrolledTop < 100 ||
+        codeMetrics.scrolledLeft < 50 ||
+        !codeMetrics.headPinned ||
+        codeMetrics.langLabel !== 'js'
+      )
+        throw Error(
+          'long code window scroll or pinned header failed ' + JSON.stringify(codeMetrics),
+        )
+      const copyBtn = sp
+        .locator('#postView .code-block')
+        .first()
+        .locator('[data-action="copyCode"]')
+      await copyBtn.click()
+      await sp
+        .locator('#postView .code-block')
+        .first()
+        .locator('[data-action="copyCode"].is-copied', { hasText: '已复制' })
+        .waitFor()
     } finally {
       await storageContext.close()
     }

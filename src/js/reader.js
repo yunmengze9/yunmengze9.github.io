@@ -8,7 +8,7 @@ import { data, reader, cats, visible, usage, getStorageInfo } from './store.js'
 import { $, show, postList, date, revealRoute, foldHeader } from './ui.js'
 import { esc, note, stripImages, summary, firstImage } from './format.js'
 let filter = '全部'
-let copyTimer
+const copyTimers = new WeakMap()
 const hero = document.querySelector('.hero')
 const panel = document.querySelector('.panel')
 const postView = $('postView')
@@ -398,39 +398,56 @@ function searchPosts() {
   q.focus()
   q.oninput()
 }
-/** 复制当前文章完整链接到剪贴板（优先 Clipboard API，受限环境下回退隐藏 textarea 选区复制） */
-async function copyLink(button) {
-  const link = location.href
-  let copied = false
+/** 将文本写入系统剪贴板（优先 Clipboard API，受限环境下回退隐藏 textarea 选区复制） */
+async function writeClipboard(text) {
   if (navigator.clipboard?.writeText)
     try {
-      await navigator.clipboard.writeText(link)
-      copied = true
+      await navigator.clipboard.writeText(text)
+      return true
     } catch {
       /* 剪贴板权限受限时自动回退到下方的选区复制方案 */
     }
-  if (!copied) {
-    const area = document.createElement('textarea')
-    area.value = link
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    area.style.pointerEvents = 'none'
-    document.body.append(area)
-    area.select()
-    try {
-      copied = document.execCommand('copy')
-    } catch {
-      copied = false
-    }
-    area.remove()
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  area.style.pointerEvents = 'none'
+  document.body.append(area)
+  area.select()
+  let copied = false
+  try {
+    copied = document.execCommand('copy')
+  } catch {
+    copied = false
   }
-  if (!copied) return
+  area.remove()
+  return copied
+}
+/** 闪烁按钮复制成功状态并在 1.5 秒后恢复原标签（多按钮独立计时互不干扰） */
+function flashCopied(button, idleLabel) {
   button.textContent = '已复制'
-  clearTimeout(copyTimer)
-  copyTimer = setTimeout(() => {
-    if (button.isConnected) button.textContent = '复制链接'
-  }, 1500)
+  button.classList.add('is-copied')
+  clearTimeout(copyTimers.get(button))
+  copyTimers.set(
+    button,
+    setTimeout(() => {
+      if (button.isConnected) {
+        button.textContent = idleLabel
+        button.classList.remove('is-copied')
+      }
+    }, 1500),
+  )
+}
+/** 复制当前文章完整链接到剪贴板 */
+async function copyLink(button) {
+  if (await writeClipboard(location.href)) flashCopied(button, '复制链接')
+}
+/** 复制代码块中的纯代码内容（不含顶部语言标签与按钮文字） */
+async function copyCode(button) {
+  const pre = button?.closest('.code-block')?.querySelector('pre')
+  if (!pre) return
+  if (await writeClipboard(pre.textContent)) flashCopied(button, '复制代码')
 }
 function storageCard() {
   const info = getStorageInfo()
@@ -495,5 +512,6 @@ export {
   currentPostId,
   route,
   copyLink,
+  copyCode,
   scrollToSection,
 }

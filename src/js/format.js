@@ -95,12 +95,20 @@ function note(body, images = {}) {
       fence = line.match(/^(```|~~~)(.*)$/)
     if (fence) {
       const code = []
+      const lang = fence[2].trim()
       while (++i < lines.length && lines[i].trim() !== fence[1]) code.push(lines[i])
       html.push(
-        '<pre>' +
-          (fence[2] ? '<small>' + esc(fence[2]) + '</small>' : '') +
+        '<div class="code-block">' +
+          '<div class="code-head">' +
+          '<span class="code-lang">' +
+          esc(lang || 'code') +
+          '</span>' +
+          '<button type="button" class="code-copy" data-action="copyCode">复制代码</button>' +
+          '</div>' +
+          '<pre>' +
           esc(code.join('\n')) +
-          '</pre>',
+          '</pre>' +
+          '</div>',
       )
     } else if (block) html.push(figure(block[1], block[2]))
     else if (/^#{1,3} /.test(line)) html.push('<h3>' + inline(line.replace(/^#+ /, '')) + '</h3>')

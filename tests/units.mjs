@@ -35,6 +35,15 @@ assert.match(note('![x](img:k)', { k: 'blob:null/1234-5678' }), /src="blob:null\
 for (const bad of ['images/../evil.webp', 'javascript:alert(1)', 'data:image/svg+xml;base64,AA=='])
   assert.match(note('![x](img:k)', { k: bad }), /note-missing/, bad)
 assert.doesNotMatch(note('![x](blob:null/evil)'), /<img /, 'raw markdown blob URLs are ignored')
+// 代码窗口结构测试：顶部固定栏包含语言标签与复制按钮，<pre> 仅保留转义后的纯代码正文
+const codeWithLang = note('```powershell\n$a = 1 < 2\n```')
+assert.match(codeWithLang, /<div class="code-block"><div class="code-head">/)
+assert.match(codeWithLang, /<span class="code-lang">powershell<\/span>/)
+assert.match(codeWithLang, /data-action="copyCode">复制代码<\/button>/)
+assert.match(codeWithLang, /<pre>\$a = 1 &lt; 2<\/pre>/)
+const codePlain = note('~~~\nline1\nline2\n~~~')
+assert.match(codePlain, /<span class="code-lang">code<\/span>/)
+assert.match(codePlain, /<pre>line1\nline2<\/pre>/)
 
 // 2. 卡片缩略图提取测试：取首张合法图片，严格跳过围栏代码块与行内代码中的示例语法
 const online = 'images/0123456789abcdef.webp'

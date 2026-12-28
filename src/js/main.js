@@ -22,6 +22,7 @@ import {
   about,
   route,
   copyLink,
+  copyCode,
   scrollToSection,
 } from './reader.js'
 import { edit, profile, drafts, writingRoute, leaveEditor } from './editor.js'
@@ -49,6 +50,7 @@ const actions = {
   close: () => modal.close(),
   openPost: () => modal.close(),
   copyLink,
+  copyCode,
   grid: () => layout(false),
   list: () => layout(true),
   choose: (button) => choose(button.textContent),
