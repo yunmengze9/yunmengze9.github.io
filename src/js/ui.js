@@ -7,32 +7,146 @@ import { esc } from './format.js'
 const $ = (id) => document.getElementById(id)
 const modal = $('modal')
 
+// 只改变玻璃框高度，保持头像与标题尺寸不变。反向切换从当前帧接续。
+export function foldHeader(article, ready) {
+  if (document.body.classList.contains('is-article') === article) return
+  const header = document.querySelector('header.glass')
+  const motion =
+    ready && matchMedia('(width > 960px) and (prefers-reduced-motion: no-preference)').matches
+  const bio = $('bio')
+  const nav = header.querySelector('nav')
+  const labels = [...nav.querySelectorAll('.nav-label')]
+  function measure() {
+    const box = nav.getBoundingClientRect()
+    return {
+      height: header.getBoundingClientRect().height,
+      bio: bio.getBoundingClientRect().height,
+      margin:
+        getComputedStyle(bio).display === 'none'
+          ? '-' + getComputedStyle(header).rowGap
+          : getComputedStyle(bio).marginBottom,
+      opacity: getComputedStyle(bio).display === 'none' ? 0 : getComputedStyle(bio).opacity,
+      nav: box.height,
+      labels: labels.map((el) => {
+        const rect = el.getBoundingClientRect()
+        return [rect.left - box.left, rect.top - box.top]
+      }),
+    }
+  }
+  const from = motion && measure()
+  for (const animation of header.getAnimations({ subtree: true })) {
+    if (animation.id === 'header-fold' || animation.id === 'page-entry') animation.cancel()
+  }
+  document.body.classList.toggle('is-article', article)
+  if (!motion) return
+  const to = measure()
+  const options = {
+    id: 'header-fold',
+    duration: article ? 280 : 340,
+    easing: getComputedStyle(header).getPropertyValue('--window-ease').trim() || 'ease',
+  }
+  const heights = (key) => [from[key] + 'px', to[key] + 'px']
+  header.animate({ height: heights('height') }, options)
+  // 同时收起简介占用的间距，让导航下缘始终跟随外框。
+  bio.animate(
+    {
+      display: ['block', 'block'],
+      height: heights('bio'),
+      marginBottom: [from.margin, to.margin],
+      opacity: [from.opacity, to.opacity],
+    },
+    options,
+  )
+  nav.animate({ height: heights('nav') }, options)
+  if (!article)
+    for (const el of nav.querySelectorAll('svg, .nav-count'))
+      el.animate({ opacity: [0, 0, 1] }, options)
+  labels.forEach((el, i) => {
+    const [x, y] = from.labels[i]
+    const [left, top] = to.labels[i]
+    el.animate({ translate: [`${x - left}px ${y - top}px`, '0 0'] }, options)
+  })
+}
+
+const articleWindows = '.article-shell, #articleToc, .article-toc-mobile'
+
 /** 在路由、滑块与播放器尺寸就绪后执行一次性的视口内首屏分组错峰入场动画 */
 export function revealPage() {
+  revealGroups(
+    [
+      'header.glass, .article-bar',
+      '.hero, ' + articleWindows,
+      '#musicPanel, .panel > .row, .article-pager, .article-foot',
+      '#posts > :nth-child(-n+4)',
+    ],
+    'page-entry',
+    320,
+    36,
+  )
+}
+
+// 从顶边展开玻璃框，保持文字尺寸和下方播放器的位置不变。
+function revealToc(toc, options) {
+  const timing = { ...options, id: 'toc-entry' }
+  toc.animate(
+    [
+      { opacity: 0, clipPath: 'inset(0 0 100% round 22px)' },
+      { opacity: 1, clipPath: 'inset(-16px -16px -16px round 22px)' },
+    ],
+    timing,
+  )
+  // 将错峰时间限制在外框动画的前半段，长目录也不会拖尾。
+  const items = [...toc.querySelectorAll('.toc-title, summary, nav button')].slice(0, 11)
+  const step = Math.min(16, Math.floor(timing.duration / (2 * items.length)))
+  for (const [i, item] of items.entries()) {
+    if (!item.offsetHeight) break
+    item.animate(
+      [
+        { opacity: 0, translate: '-8px 0' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { ...timing, delay: timing.delay + (i + 1) * step, duration: timing.duration / 2 },
+    )
+  }
+}
+
+/** 站内切换只过渡阅读区，避免重复播放导航和播放器的首屏动效。 */
+export function revealRoute(article) {
+  for (const animation of document.getAnimations())
+    if (animation.id === 'route-entry' || animation.id === 'toc-entry') animation.cancel()
+  const groups = article
+    ? ['.article-bar', articleWindows, '.article-pager, .article-foot']
+    : ['.hero', '.panel']
+  revealGroups(groups, 'route-entry', 260, 28)
+}
+
+function revealGroups(groups, id, duration, stagger) {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  const groups = [
-    'header.glass, .article-bar',
-    '.hero, #articleToc, .article-toc-mobile, .article-shell',
-    '#musicPanel, .panel > .row, .article-pager, .article-foot',
-    '#posts > :nth-child(-n+4)',
-  ]
   const distance = matchMedia('(max-width: 960px)').matches ? 6 : 10
   groups.forEach((selector, index) => {
     for (const el of document.querySelectorAll(selector)) {
+      for (const animation of el.getAnimations()) {
+        if (animation.id === 'route-entry' || animation.id === 'page-entry') animation.cancel()
+      }
       const rect = el.getBoundingClientRect()
       if (!rect.height || rect.top >= innerHeight || rect.bottom <= 0) continue
+      const timing = {
+        id,
+        duration,
+        delay: index * stagger,
+        easing: 'cubic-bezier(.2,.75,.25,1)',
+        fill: 'backwards',
+      }
+      if (el.matches('#articleToc, .article-toc-mobile')) {
+        revealToc(el, timing)
+        continue
+      }
       el.animate(
         [
           { opacity: 0.35, translate: '0 ' + distance + 'px' },
           { opacity: 1, translate: '0 0' },
         ],
-        {
-          id: 'page-entry',
-          duration: 320,
-          delay: index * 36,
-          easing: 'cubic-bezier(.2,.75,.25,1)',
-          fill: 'backwards',
-        },
+        timing,
       )
     }
   })

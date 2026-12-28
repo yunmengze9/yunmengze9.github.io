@@ -4,8 +4,8 @@
  * 顶部阅读进度条更新、`h3` 章节目录（桌面左栏 + 移动折叠抽屉）生成与滚动定位，
  * 以及归档、全文搜索、关于弹窗和文章链接复制。
  */
-import { data, reader, cats, visible } from './store.js'
-import { $, show, postList, date } from './ui.js'
+import { data, reader, cats, visible, usage, getStorageInfo } from './store.js'
+import { $, show, postList, date, revealRoute, foldHeader } from './ui.js'
 import { esc, note, stripImages, summary, firstImage } from './format.js'
 let filter = '全部'
 let copyTimer
@@ -20,6 +20,8 @@ let tocHeadings = []
 let readingFrame = 0
 const articleResize = new ResizeObserver(scheduleReadingUpdate)
 let activeSection = ''
+let jumpTimer = 0
+let indicatorMotion
 /** 切换首页文章区「卡片网格（false）」与「紧凑列表（true）」视图 */
 function layout(list) {
   $('posts').classList.toggle('list', list)
@@ -120,7 +122,13 @@ function pagerLink(post, direction, label) {
 }
 /** 同步桌面左栏与移动端折叠目录中的当前激活章节高亮及 aria-current 状态 */
 function setActiveSection(id) {
-  if (!id) return
+  if (!id || activeSection === id) return
+  const previous = articleToc.querySelector('button.active')
+  // 连续点选时从高亮此刻的位置接续，避免回跳到上一次动画的终点。
+  const progress = indicatorMotion?.effect.getComputedTiming().progress ?? 1
+  const offset = (indicatorMotion?.distance ?? 0) * (1 - progress)
+  indicatorMotion?.cancel()
+  indicatorMotion = undefined
   activeSection = id
   for (const button of document.querySelectorAll(
     '#articleToc [data-target], .article-toc-mobile [data-target]',
@@ -130,6 +138,39 @@ function setActiveSection(id) {
     if (active) button.setAttribute('aria-current', 'true')
     else button.removeAttribute('aria-current')
   }
+  const current = articleToc.querySelector('button.active')
+  if (
+    previous &&
+    current?.offsetHeight &&
+    matchMedia('(prefers-reduced-motion: no-preference)').matches &&
+    window.KeyframeEffect &&
+    'pseudoElement' in KeyframeEffect.prototype
+  ) {
+    const distance = previous.offsetTop + offset - current.offsetTop
+    indicatorMotion = current.animate(
+      [
+        {
+          translate: '0 ' + distance + 'px',
+          scale: '1 ' + previous.offsetHeight / current.offsetHeight,
+          transformOrigin: 'top',
+        },
+        { translate: '0 0', scale: '1', transformOrigin: 'top' },
+      ],
+      { pseudoElement: '::after', duration: 190, easing: 'cubic-bezier(.22,.75,.25,1)' },
+    )
+    indicatorMotion.distance = distance
+  }
+}
+// 跳转途中只更新进度条。滚动停止或用户主动接管时再跟随阅读位置。
+function resumeTracking() {
+  if (!jumpTimer) return
+  clearTimeout(jumpTimer)
+  jumpTimer = 0
+  scheduleReadingUpdate()
+}
+function holdSection() {
+  clearTimeout(jumpTimer)
+  jumpTimer = setTimeout(resumeTracking, 140)
 }
 /** 使用 requestAnimationFrame 节流合并高频滚动与尺寸变化回调 */
 function scheduleReadingUpdate() {
@@ -143,6 +184,7 @@ function updateScrollUI() {
   const atEnd = max > 0 && window.scrollY >= max - 1
   const ratio = max <= 0 || atEnd ? 1 : Math.max(0, window.scrollY / max)
   progressBar()?.style.setProperty('width', (ratio * 100).toFixed(1) + '%')
+  if (jumpTimer) return holdSection()
   if (!tocHeadings.length) return
   // 二分查找阅读参考线（视口高度 28% 处）上方的最后一个小节标题；触底时直接高亮最后一节以兼容末尾短章节
   const line = window.innerHeight * 0.28
@@ -196,6 +238,12 @@ function setupArticleToc() {
 }
 /** 离开或重绘文章页时清理尺寸观察器、滚动监听、目录节点与进度条状态，防止跨页残留与内存泄漏 */
 function clearArticleChrome() {
+  clearTimeout(jumpTimer)
+  jumpTimer = 0
+  indicatorMotion?.cancel()
+  indicatorMotion = undefined
+  window.removeEventListener('wheel', resumeTracking)
+  window.removeEventListener('touchmove', resumeTracking)
   articleResize.disconnect()
   window.removeEventListener('scroll', scheduleReadingUpdate)
   window.removeEventListener('resize', scheduleReadingUpdate)
@@ -214,16 +262,28 @@ function clearArticleChrome() {
 function scrollToSection(button) {
   const target = button && document.getElementById(button.dataset.target || '')
   if (!target || !postView.contains(target)) return
+  for (const animation of postView.getAnimations({ subtree: true })) {
+    if (animation.id === 'page-entry' || animation.id === 'route-entry') animation.finish()
+  }
   const details = button.closest('details')
   if (details) details.open = false
   const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  if (behavior === 'smooth') holdSection()
   target.scrollIntoView({ behavior, block: 'start' })
   setActiveSection(target.id)
 }
-/** Hash 路由总控：切换首页与独立文章视图，并广播 `blog:route` 驱动导航滑块与播放器自适应切换 */
+// undefined 表示首次加载，null 表示首页。首屏和原地保存文章无需重播转场。
+let renderedId
 function route() {
   const id = currentPostId()
-  document.body.classList.toggle('is-article', id !== null)
+  const changed = renderedId !== undefined && renderedId !== id
+  renderRoute(id)
+  renderedId = id
+  document.dispatchEvent(new Event('blog:route'))
+  if (changed) revealRoute(id !== null)
+}
+function renderRoute(id) {
+  foldHeader(id !== null, renderedId !== undefined)
   if (id === null) {
     clearArticleChrome()
     hero.hidden = false
@@ -231,7 +291,6 @@ function route() {
     postView.hidden = true
     homeNav.classList.add('active')
     document.title = data.name + "'s Blog"
-    document.dispatchEvent(new Event('blog:route'))
     return
   }
   hero.hidden = true
@@ -286,12 +345,13 @@ function route() {
     reading = true
     articleResize.observe(postView)
     window.addEventListener('scroll', scheduleReadingUpdate, { passive: true })
+    window.addEventListener('wheel', resumeTracking, { passive: true })
+    window.addEventListener('touchmove', resumeTracking, { passive: true })
     window.addEventListener('resize', scheduleReadingUpdate)
     if (readProgress) readProgress.hidden = false
     scrollTo(0, 0)
     updateScrollUI()
   }
-  document.dispatchEvent(new Event('blog:route'))
 }
 /** 返回首页并清空地址栏 Hash（兼容 file:// 本地协议对 pushState 的限制） */
 function home() {
@@ -302,9 +362,9 @@ function home() {
     } catch {
       location.hash = ''
     }
-  route()
   choose('全部')
   scrollTo(0, 0)
+  route()
 }
 function archive() {
   show(
@@ -372,6 +432,43 @@ async function copyLink(button) {
     if (button.isConnected) button.textContent = '复制链接'
   }, 1500)
 }
+function storageCard() {
+  const info = getStorageInfo()
+  const usedMb = (usage(data) / 1048576).toFixed(2)
+  const cap =
+    info.quota >= 1073741824
+      ? (info.quota / 1073741824).toFixed(1) + ' GB'
+      : (info.quota / 1048576).toFixed(1) + ' MB'
+  let badge = info.mode === 'idb' ? 'IndexedDB 大容量存储' : 'localStorage 兼容存储'
+  let detail = '当前博客数据约 ' + usedMb + ' MB · 浏览器可用约 ' + cap
+  let buttons = ''
+  if (info.folderState === 'connected') {
+    badge = '已连接本地目录：' + esc(info.folderName)
+    detail = '保存时自动写入硬盘与 IndexedDB · 共 ' + usedMb + ' MB'
+    buttons =
+      '<button class="pill" data-action="syncFolder">立即同步目录</button>' +
+      '<button class="pill" data-action="bindFolder">更换目录</button>' +
+      '<button class="pill" data-action="unbindFolder">解除绑定</button>'
+  } else if (info.folderState === 'pending') {
+    badge = '待恢复本地目录：' + esc(info.folderName)
+    detail = '页面刷新后需一键重新授权写盘 · 当前数据 ' + usedMb + ' MB'
+    buttons =
+      '<button class="pill primary" data-action="reconnectFolder">恢复目录同步</button>' +
+      '<button class="pill" data-action="unbindFolder">解除绑定</button>'
+  } else if (info.fsSupported) {
+    buttons = '<button class="pill" data-action="bindFolder">绑定本地目录</button>'
+  }
+  return (
+    '<div class="storage-card">' +
+    '<div class="storage-meta"><strong>' +
+    badge +
+    '</strong><small>' +
+    detail +
+    '</small></div>' +
+    (buttons ? '<div class="tools">' + buttons + '</div>' : '') +
+    '</div>'
+  )
+}
 function about() {
   show(
     '关于 ' + data.name,
@@ -382,7 +479,8 @@ function about() {
       '</article>' +
       (reader
         ? ''
-        : '<div class="tools"><button class="pill" data-action="profile">编辑资料</button><button class="pill" data-action="importOld">导入旧博客</button><button class="pill" data-action="download">导出阅读版网页</button></div>'),
+        : storageCard() +
+          '<div class="tools"><button class="pill" data-action="profile">编辑资料</button><button class="pill" data-action="importOld">导入旧博客</button><button class="pill" data-action="download">导出阅读版网页</button></div>'),
   )
 }
 export {

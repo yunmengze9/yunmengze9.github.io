@@ -154,6 +154,8 @@ dialog,
 }
 /* 左侧常驻主控台顶卡：站点标识、简介、纵向主导航与快捷操作按钮 */
 header.glass {
+  flex: none;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -163,6 +165,7 @@ header.glass {
   background: linear-gradient(120deg, #72d2ff14, #d0c9ff07 40%, #f697ff12), #13193399;
 }
 .rail-head {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -192,6 +195,8 @@ header.glass {
   text-overflow: ellipsis;
 }
 .rail-bio {
+  flex: none;
+  overflow: clip;
   font-size: 13px;
   line-height: 1.72;
   white-space: pre-line;
@@ -202,6 +207,7 @@ body.is-article .rail-bio {
   display: none;
 }
 header nav {
+  flex: none;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -218,6 +224,7 @@ body.is-article header nav {
   border-radius: 999px;
 }
 header nav button {
+  align-self: flex-start;
   width: 100%;
   justify-content: flex-start;
   padding: 8px 13px;

@@ -304,6 +304,12 @@ header nav.has-selection.is-vertical::before {
   height: var(--height);
   border-radius: 20px;
 }
+@media (width > 960px) {
+  body.is-article header nav.has-selection::before {
+    top: 25px;
+    height: 42px;
+  }
+}
 :is(header nav, .filters, .switch) button:is(.active, [aria-pressed='true']) {
   color: white;
   background: none;

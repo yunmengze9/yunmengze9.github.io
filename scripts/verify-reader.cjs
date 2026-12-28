@@ -7,6 +7,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { folder, verifyImages } = require('./site-images.cjs')
 const musicFolder = 'music'
+const heroFile = 'hero.webp'
 const musicFile = /\.(?:mp3|m4a|ogg|wav|flac|jpe?g|png|webp|svg)$/i
 
 /** 解析并校验阅读版 HTML 中的 `#published` 数据快照（若残留 `#write` 按钮或草稿则立即抛错拦截） */
@@ -36,18 +37,24 @@ function verifyMusic(site) {
     if (!musicFile.test(name)) throw Error('site/music/' + name + ' 不是受支持的音频或图片格式')
   }
 }
-/** 校验整个 `site/` 发布目录的文件白名单、音乐目录与文章插图引用完整性 */
+/** 校验整个 `site/` 发布目录的文件白名单、主视觉外置文件、音乐目录与文章插图引用完整性 */
 function verifyFiles(site) {
-  const files = fs
-    .readdirSync(site)
-    .filter((name) => name !== folder && name !== musicFolder)
+  const entries = fs.readdirSync(site)
+  const hasHero = entries.includes(heroFile)
+  const files = entries
+    .filter((name) => name !== folder && name !== musicFolder && name !== heroFile)
     .sort()
   if (files.join('|') !== 'index.html|preview.jpg')
     throw Error(
-      'site/ 应只包含阅读版 index.html、分享缩略图 preview.jpg、插图目录 images/ 和可选的音乐目录 music/',
+      'site/ 应只包含阅读版 index.html、分享缩略图 preview.jpg、可选主视觉 hero.webp、插图目录 images/ 和可选的音乐目录 music/',
     )
+  const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8')
+  const usesHero = /<img\b[^>]*\bclass="art"[^>]*\bsrc="hero\.webp"/.test(html)
+  if (usesHero && (!hasHero || !fs.lstatSync(path.join(site, heroFile)).isFile()))
+    throw Error('缺少主视觉文件 site/' + heroFile)
+  if (hasHero && !usesHero) throw Error('site/' + heroFile + ' 没有被 index.html 引用')
   verifyMusic(site)
-  verifyImages(site, readPublished(fs.readFileSync(path.join(site, 'index.html'), 'utf8')))
+  verifyImages(site, readPublished(html))
 }
 module.exports = { readPublished, verifyFiles }
 if (require.main === module) {

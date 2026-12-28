@@ -8,9 +8,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const folder = 'images'
+const heroFile = 'hero.webp'
 const dataImage = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+=*)$/
 const fileImage = /^images\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/
 const publishedTag = /(<script type="application\/json" id="published">)([\s\S]*?)(<\/script>)/
+const heroTag =
+  /(<img\b[^>]*\bclass="art"[^>]*\bsrc=")(data:image\/webp;base64,([A-Za-z0-9+/]+=*))(")/
 
 /** 收集快照中所有已外置为 `images/...` 相对路径的图片文件名集合 */
 function imageFiles(snapshot) {
@@ -21,7 +24,7 @@ function imageFiles(snapshot) {
   return files
 }
 
-/** 将阅读版 HTML 中内嵌的 Base64 插图提取为内容哈希命名的二进制文件映射，并原地回写相对路径（幂等操作） */
+/** 将阅读版 HTML 中内嵌的 Base64 插图与主视觉提取为独立二进制文件，并原地回写相对路径（幂等操作） */
 function externalize(html) {
   const match = html.match(publishedTag)
   if (!match) throw Error('找不到阅读版文章数据')
@@ -40,20 +43,31 @@ function externalize(html) {
     }
   }
   const json = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
+  let outHtml =
+    html.slice(0, match.index) +
+    match[1] +
+    json +
+    match[3] +
+    html.slice(match.index + match[0].length)
+  let hero = null
+  const heroMatch = outHtml.match(heroTag)
+  if (heroMatch) {
+    hero = { file: heroFile, bytes: Buffer.from(heroMatch[3], 'base64') }
+    outHtml = outHtml.replace(heroTag, '$1' + heroFile + '$4')
+  }
   return {
-    html:
-      html.slice(0, match.index) +
-      match[1] +
-      json +
-      match[3] +
-      html.slice(match.index + match[0].length),
+    html: outHtml,
     files,
     snapshot,
+    hero,
   }
 }
 
-/** 将新提取的图片写入 `site/images/`，删除不再被任何公开文章引用的旧图；若无任何插图则移除空目录 */
-function syncImages(site, files, snapshot) {
+/** 将新提取的图片（含主视觉 hero.webp）写入发布目录，删除不再被任何公开文章引用的旧图；若无任何插图则移除空目录 */
+function syncImages(site, files, snapshot, hero = null) {
+  if (hero?.file && hero?.bytes) {
+    fs.writeFileSync(path.join(site, hero.file), hero.bytes)
+  }
   const dir = path.join(site, folder)
   const wanted = imageFiles(snapshot)
   if (wanted.size) fs.mkdirSync(dir, { recursive: true })

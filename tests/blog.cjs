@@ -21,12 +21,20 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
   })
   try {
     const p = await b.newPage({ viewport: { width: 1360, height: 920 } })
-    const checkHero = async () => {
+    const checkHero = async (expectExternal = false) => {
       const size = await p.locator('img.art').evaluate(async (img) => {
         await img.decode()
-        return [img.naturalWidth, img.naturalHeight, img.src.startsWith('data:image/svg+xml;')]
+        const rawSrc = img.getAttribute('src') || ''
+        return [
+          img.naturalWidth,
+          img.naturalHeight,
+          rawSrc.startsWith('data:image/webp;base64,'),
+          rawSrc === 'hero.webp',
+        ]
       })
-      if (size.join() !== '2172,724,true') throw Error('missing offline banner')
+      const okSrc = expectExternal ? size[3] : size[2]
+      if (size[0] !== 2172 || size[1] !== 724 || !okSrc)
+        throw Error('missing hero banner ' + JSON.stringify(size))
       const hero = await p.locator('.hero').evaluate((section) => {
         const art = section.querySelector('img.art')
         const box = section.getBoundingClientRect()
@@ -121,6 +129,37 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       ),
     )
     await p.screenshot({ path: 'artifacts/preview.jpg', fullPage: true, quality: 93 })
+    await p.click('#write')
+    if (new URL(p.url()).hash !== '#write' || (await p.locator('.app-shell').isVisible()))
+      throw Error('writing route')
+    await p.fill('#body', '继续写')
+    await p.keyboard.press('Control+a')
+    await p.keyboard.press('Control+b')
+    await p.locator('#preview strong', { hasText: '继续写' }).waitFor()
+    if ((await p.innerText('#count')) !== '3 字') throw Error('markdown word count')
+    await p.keyboard.press('Control+s')
+    await p.reload()
+    await p.click('#recover')
+    if ((await p.inputValue('#body')) !== '**继续写**') throw Error('writing recovery')
+    await p.click('#toggle')
+    const writingBox = await p.locator('#body').boundingBox()
+    if (writingBox.width < 1100 || writingBox.height < 500) throw Error('small writing area')
+    await p.screenshot({ path: 'artifacts/writer.jpg' })
+    await p.locator('#body').evaluate(async (area) => {
+      const canvas = document.createElement('canvas')
+      const png = await new Promise((resolve) => canvas.toBlob(resolve))
+      const clipboardData = new DataTransfer()
+      clipboardData.items.add(new File([png], 'paste.png', { type: 'image/png' }))
+      area.dispatchEvent(new ClipboardEvent('paste', { clipboardData }))
+    })
+    await p.waitForFunction(() => document.querySelector('#body').value.includes('![](img:'))
+    const writerExport = p.waitForEvent('download')
+    await p.click('#workspace [data-action="download"]')
+    const html = fs.readFileSync(await (await writerExport).path(), 'utf8')
+    if (html.includes('继续写') || html.includes('<main id="workspace"'))
+      throw Error('writer export')
+    await p.goBack()
+    await p.locator('.app-shell').waitFor()
     await p.setViewportSize({ width: 390, height: 850 })
     await p.locator('#musicPanel').waitFor({ state: 'hidden' })
     if (!(await p.locator('#musicPanel').isHidden())) throw Error('mobile music panel visible')
@@ -428,17 +467,22 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     if ((await exportedThumb.count()) !== 1) throw Error('exported home thumb')
     await exportedThumb.scrollIntoViewIfNeeded()
     await exportedThumb.evaluate((img) => img.decode())
-    // 模拟 scripts/publish.cjs 的线上发布流程：将内嵌 Base64 插图拆分到临时 site/images/ 目录并校验只读页
+    // 模拟 scripts/publish.cjs 的线上发布流程：将内嵌 Base64 插图与主视觉拆分到临时 site/ 目录并校验只读页
     const site = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-site-'))
     try {
       const out = externalize(exportedHtml)
-      if (out.files.size !== 2 || JSON.stringify(readPublished(out.html)).includes('data:image'))
+      if (
+        out.files.size !== 2 ||
+        out.hero?.file !== 'hero.webp' ||
+        JSON.stringify(readPublished(out.html)).includes('data:image')
+      )
         throw Error('externalize')
       fs.writeFileSync(path.join(site, 'index.html'), out.html)
       fs.copyFileSync('site/preview.jpg', path.join(site, 'preview.jpg'))
-      syncImages(site, out.files, out.snapshot)
+      syncImages(site, out.files, out.snapshot, out.hero)
       verifyFiles(site)
       await p.goto(url.pathToFileURL(path.join(site, 'index.html')).href)
+      await checkHero(true)
       const siteThumb = p.locator('.post').filter({ hasText: 'updated' }).locator('.post-thumb img')
       if ((await siteThumb.count()) !== 1) throw Error('published thumb')
       await siteThumb.scrollIntoViewIfNeeded()
@@ -514,6 +558,65 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     }
     if (await p.locator('.post-thumb').count()) throw Error('thumb on text-only post')
     if ((await p.title()) !== "Old's Blog") throw Error('legacy home title')
+    await p.setViewportSize({ width: 1360, height: 920 })
+    // 在切换当帧采样，避免等待浏览器操作时短动画已结束。
+    await p.evaluate(() => {
+      document.addEventListener('blog:route', () => {
+        queueMicrotask(() => {
+          window.headerMotion = document
+            .querySelector('header.glass')
+            .getAnimations()
+            .some((a) => a.id === 'header-fold')
+          window.routeTargets = document
+            .getAnimations()
+            .filter((animation) => animation.id === 'route-entry')
+            .map((animation) => animation.effect.target.classList[0])
+        })
+      })
+    })
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    const fullHeight = (await p.locator('header.glass').boundingBox()).height
+    await p.evaluate(() => {
+      document.addEventListener(
+        'blog:route',
+        () => {
+          for (const a of document.getAnimations().filter((a) => a.id === 'header-fold')) {
+            a.pause()
+            a.currentTime = a.effect.getTiming().duration * 0.4
+          }
+        },
+        { once: true },
+      )
+    })
+    await p.locator('.post[href="#post-6"]').click()
+    await checkArticle('test6')
+    if (!(await p.evaluate(() => window.headerMotion))) throw Error('header did not fold')
+    const midway = await p.locator('header.glass').boundingBox()
+    await p.screenshot({ path: 'artifacts/fold.png', clip: midway })
+    await p.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.id === 'header-fold')
+        .forEach((a) => a.finish()),
+    )
+    const compactHeight = (await p.locator('header.glass').boundingBox()).height
+    if (!(fullHeight > midway.height && midway.height > compactHeight))
+      throw Error('header geometry')
+    if (!(await p.evaluate(() => window.routeTargets.includes('article-shell'))))
+      throw Error('missing article entry')
+    await p.locator('.article-bar [data-action="home"]').click()
+    await checkHome()
+    if (!(await p.evaluate(() => window.routeTargets.includes('hero'))))
+      throw Error('missing home entry')
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.locator('.post[href="#post-6"]').click()
+    await checkArticle('test6')
+    if (await p.evaluate(() => window.routeTargets.length)) throw Error('reduced route motion')
+    if (await p.evaluate(() => window.headerMotion)) throw Error('reduced header motion')
+    await p.setViewportSize({ width: 390, height: 850 })
+    await p.locator('.article-bar [data-action="home"]').click()
+    await checkHome()
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
     // 验证直接访问带 `#post-<id>` 的深链地址时，无需先经过首页即可直接渲染目标文章
     await p.goto('about:blank')
     await p.goto(indexUrl + '#post-6')
@@ -598,7 +701,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     if ((await p.inputValue('#body')) !== 'legacy' || (await p.inputValue('#cat')) !== '日常生活')
       throw Error('draft')
     await p.goto(url.pathToFileURL(process.cwd() + '/site/index.html').href)
-    await checkHero()
+    await checkHero(true)
     if (await p.locator('#write').count()) throw Error('public editor')
     await p.screenshot({
       path: 'artifacts/reader-mobile.jpg',
@@ -826,6 +929,89 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       )
       await music.reload()
       await music.locator('.post').first().waitFor()
+      // 在路由渲染和刷新首帧采样，确认目录外框和各章节分别入场。
+      const tocPage = await musicContext.newPage()
+      await tocPage.addInitScript(() => {
+        function sample() {
+          window.shellTiming = document
+            .querySelector('.article-shell')
+            ?.getAnimations()
+            .find((a) => ['route-entry', 'page-entry'].includes(a.id))
+            ?.effect.getTiming()
+          window.tocEntry = document
+            .getAnimations()
+            .filter((a) => a.id === 'toc-entry')
+            .map((a) => ({
+              delay: a.effect.getTiming().delay,
+              duration: a.effect.getTiming().duration,
+              target: a.effect.target.tagName,
+              clip: a.effect.getKeyframes()[0].clipPath,
+            }))
+        }
+        document.addEventListener('DOMContentLoaded', sample)
+        document.addEventListener('blog:route', () => queueMicrotask(sample))
+      })
+      await tocPage.emulateMedia({ reducedMotion: 'no-preference' })
+      await tocPage.goto(indexUrl)
+      await tocPage.click('.post[href="#post-501"]')
+      await tocPage.locator('#articleToc').waitFor()
+      async function checkTocEntry() {
+        const frames = await tocPage.evaluate(() => window.tocEntry)
+        const shell = await tocPage.evaluate(() => window.shellTiming)
+        const panel = frames.find((frame) => frame.target === 'SECTION')
+        if (
+          !shell ||
+          panel?.delay !== shell.delay ||
+          panel.duration !== shell.duration ||
+          frames.some((frame) => frame.delay + frame.duration > shell.delay + shell.duration)
+        )
+          throw Error('toc not aligned with article')
+        const items = frames.filter((frame) => frame.target === 'BUTTON')
+        if (
+          !frames.some((frame) => frame.target === 'SECTION' && frame.clip) ||
+          items.length !== 3 ||
+          !(items[0].delay < items[1].delay && items[1].delay < items[2].delay)
+        )
+          throw Error('missing staggered toc entry')
+      }
+      await checkTocEntry()
+      await tocPage.reload()
+      await checkTocEntry()
+      // 跨过第二节时，目录应始终指向第三节，不能闪回途经的章节。
+      await tocPage.evaluate(() => {
+        window.tocChanges = []
+        document.addEventListener('scrollend', () => {
+          if (window.scrollY > 100) window.jumpEnded = true
+        })
+        const toc = document.querySelector('#articleToc')
+        new MutationObserver(() => {
+          window.tocChanges.push(toc.querySelector('.active')?.dataset.target)
+        }).observe(toc, { subtree: true, attributeFilter: ['aria-current'] })
+      })
+      await tocPage.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.id === 'page-entry' || a.id === 'toc-entry')
+            .map((a) => a.finished),
+        ),
+      )
+      await tocPage.click('#articleToc [data-target="sec-2"]')
+      await tocPage.waitForFunction(() => window.jumpEnded && window.scrollY > 100)
+      const landing = await tocPage.locator('#sec-2').boundingBox()
+      if (landing.y < 0 || landing.y > 460)
+        throw Error(
+          'last section outside reading area: y=' +
+            landing.y +
+            ' scrollY=' +
+            (await tocPage.evaluate(() => window.scrollY)),
+        )
+      if ((await tocPage.evaluate(() => window.tocChanges.join())) !== 'sec-2')
+        throw Error('toc flicker during jump')
+      await tocPage.emulateMedia({ reducedMotion: 'reduce' })
+      await tocPage.reload()
+      if (await tocPage.evaluate(() => window.tocEntry.length)) throw Error('reduced toc motion')
+      await tocPage.close()
       const audioState = () =>
         music.evaluate(() => {
           const audio = window.__musicAudios?.[0]
@@ -1053,7 +1239,9 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (await music.locator('#readProgress').isHidden()) throw Error('article progress hidden')
       await music.evaluate(() => scrollTo(0, 0))
       await tocButtons.nth(1).click()
-      await music.waitForFunction(() => window.scrollY > 100)
+      await music.waitForFunction(
+        () => Math.abs(document.getElementById('sec-1').getBoundingClientRect().top - 18) < 2,
+      )
       await music.waitForFunction(
         () => document.querySelector('#articleToc button.active')?.dataset.target === 'sec-1',
       )
@@ -1280,6 +1468,157 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         throw Error('playback interrupted during navigation')
     } finally {
       await musicContext.close()
+    }
+    // 7. IndexedDB 二进制持久化、旧数据迁移与本地目录直写（File System Access API）端到端测试
+    const storageContext = await b.newContext({ viewport: { width: 1360, height: 920 } })
+    try {
+      const sp = await storageContext.newPage()
+      sp.setDefaultTimeout(4000)
+      sp.on('dialog', (dialog) => dialog.accept())
+      sp.on('pageerror', (e) => errors.push(e))
+      await sp.addInitScript(() => {
+        // 内存模拟 FileSystemDirectoryHandle，完整验证 bindFolder / writeFolderData / readFolderData 闭环
+        const makeDir = (name, store) => ({
+          kind: 'directory',
+          name,
+          async queryPermission() {
+            return 'granted'
+          },
+          async requestPermission() {
+            return 'granted'
+          },
+          async getDirectoryHandle(sub, opts) {
+            if (!store.dirs.has(sub)) {
+              if (!opts?.create) throw new DOMException('NotFound', 'NotFoundError')
+              store.dirs.set(sub, { files: new Map(), dirs: new Map() })
+            }
+            return makeDir(sub, store.dirs.get(sub))
+          },
+          async getFileHandle(fileName, opts) {
+            if (!store.files.has(fileName)) {
+              if (!opts?.create) throw new DOMException('NotFound', 'NotFoundError')
+              store.files.set(fileName, new Blob([]))
+            }
+            return {
+              kind: 'file',
+              name: fileName,
+              async getFile() {
+                const blob = store.files.get(fileName)
+                return new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
+              },
+              async createWritable() {
+                const chunks = []
+                return {
+                  async write(chunk) {
+                    chunks.push(chunk instanceof Blob ? chunk : new Blob([chunk]))
+                  },
+                  async close() {
+                    store.files.set(fileName, new Blob(chunks, { type: chunks[0]?.type || '' }))
+                  },
+                }
+              },
+            }
+          },
+          async *entries() {
+            for (const [k] of store.files) yield [k, { kind: 'file', name: k }]
+            for (const [k] of store.dirs) yield [k, { kind: 'directory', name: k }]
+          },
+          async removeEntry(entryName) {
+            store.files.delete(entryName)
+            store.dirs.delete(entryName)
+          },
+        })
+        window.__mockFs = { files: new Map(), dirs: new Map() }
+        window.showDirectoryPicker = async () => makeDir('blog-data', window.__mockFs)
+      })
+      await sp.goto(indexUrl)
+      // 注入旧版 localStorage 带图数据，刷新后验证自动迁移至 IndexedDB 并清空旧键
+      await sp.evaluate((src) => {
+        localStorage.setItem(
+          'yun-blog-1',
+          JSON.stringify({
+            name: 'IDBUser',
+            bio: 'idb bio',
+            about: 'idb about',
+            posts: [
+              {
+                id: 701,
+                title: 'IDB迁移文章',
+                body: '带图正文\n\n![迁移图](img:m1)',
+                date: '2026-12-28',
+                cat: '学习笔记',
+                draft: false,
+                images: { m1: src },
+              },
+            ],
+          }),
+        )
+      }, exportedSrc)
+      await sp.reload()
+      await sp.waitForFunction(() => localStorage.getItem('yun-blog-1') === null)
+      const idbState = await sp.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const req = indexedDB.open('yun-blog-db', 1)
+            req.onsuccess = () => {
+              const db = req.result
+              const tx = db.transaction(['state', 'blobs'], 'readonly')
+              const stateReq = tx.objectStore('state').get('blog')
+              const keysReq = tx.objectStore('blobs').getAllKeys()
+              tx.oncomplete = () =>
+                resolve({
+                  postCount: stateReq.result?.posts?.length || 0,
+                  blobCount: keysReq.result?.length || 0,
+                })
+              tx.onerror = () => reject(tx.error)
+            }
+            req.onerror = () => reject(req.error)
+          }),
+      )
+      if (idbState.postCount !== 1 || idbState.blobCount !== 1)
+        throw Error('IDB migration failed ' + JSON.stringify(idbState))
+      // 再刷新一次：验证冷启动直接从 IndexedDB 恢复二进制 Blob，通过 blob: URL 正常渲染缩略图
+      await sp.reload()
+      const idbThumb = sp
+        .locator('.post')
+        .filter({ hasText: 'IDB迁移文章' })
+        .locator('.post-thumb img')
+      await idbThumb.waitFor({ state: 'visible' })
+      const thumbDecoded = await idbThumb.evaluate(async (img) => {
+        await img.decode()
+        return img.naturalWidth > 0 && img.getAttribute('src')?.startsWith('blob:')
+      })
+      if (!thumbDecoded) throw Error('IDB blob thumb did not decode')
+      await sp.getByText('关于', { exact: true }).first().click()
+      if (!(await sp.locator('.storage-card').innerText()).includes('IndexedDB'))
+        throw Error('storage card missing IndexedDB status')
+      // 绑定模拟本地目录，验证 blog.json 与二进制 images/* 文件均已直写落盘
+      await sp.getByRole('button', { name: '绑定本地目录', exact: true }).click()
+      await sp.waitForFunction(() => window.__mockFs.files.has('blog.json'))
+      const fsCheck = await sp.evaluate(async () => {
+        const json = JSON.parse(await window.__mockFs.files.get('blog.json').text())
+        const imgDir = window.__mockFs.dirs.get('images')
+        return {
+          posts: json.posts.length,
+          imgRef: json.posts[0]?.images?.m1 || '',
+          imgFileCount: imgDir ? imgDir.files.size : 0,
+        }
+      })
+      if (
+        fsCheck.posts !== 1 ||
+        !/^images\/[0-9a-f]{16}\.png$/.test(fsCheck.imgRef) ||
+        fsCheck.imgFileCount !== 1
+      )
+        throw Error('local folder write failed ' + JSON.stringify(fsCheck))
+      // 在 IDB blob 模式下导出阅读版：必须将 blob: 图片还原为 data:image/png;base64,... 且不含任何 blob:
+      const idbExport = sp.waitForEvent('download')
+      await sp.getByRole('button', { name: '导出阅读版网页', exact: true }).click()
+      const idbExportHtml = fs.readFileSync(await (await idbExport).path(), 'utf8')
+      if (idbExportHtml.includes('blob:')) throw Error('IDB export leaked blob URL')
+      if (!idbExportHtml.includes('data:image/png;base64,'))
+        throw Error('IDB export missing resolved base64 image')
+    } finally {
+      await storageContext.close()
     }
     if (errors.length) throw errors[0]
     console.log('Blog smoke tests passed')

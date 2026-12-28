@@ -4,6 +4,7 @@
   "scripts": {
     "build": "node scripts/build.cjs",
     "build:reader": "node scripts/build.cjs --reader",
+    "dev": "node scripts/dev.cjs",
     "verify": "node scripts/verify-reader.cjs",
     "deploy": "node scripts/publish.cjs",
     "test": "npm run build && npm run verify && node --no-warnings tests/units.mjs && node tests/blog.cjs",

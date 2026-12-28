@@ -14,21 +14,31 @@ const { externalize, syncImages } = require('./site-images.cjs')
 const root = path.resolve(__dirname, '..')
 const siteDir = path.join(root, 'site')
 const siteFile = path.join(siteDir, 'index.html')
+const defaultDataDir = path.join(root, 'blog-data')
 const siteUrl = 'https://yunmengze9.github.io'
 
-/** 解析命令行参数（导出文件路径、自定义提交说明、免确认 -y、预演 --dry-run、跳过下载目录扫描等） */
+/** 解析命令行参数（导出文件路径、本地数据目录、自定义提交说明、免确认 -y、预演 --dry-run、跳过下载目录扫描等） */
 function parseArgs(argv) {
-  const opts = { file: null, message: null, yes: false, dryRun: false, noDownloads: false }
+  const opts = {
+    file: null,
+    fromDir: null,
+    message: null,
+    yes: false,
+    dryRun: false,
+    noDownloads: false,
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '-y' || arg === '--yes') opts.yes = true
     else if (arg === '--dry-run' || arg === '--check') opts.dryRun = true
     else if (arg === '--no-downloads') opts.noDownloads = true
+    else if (arg === '--from-dir') opts.fromDir = argv[++i] || ''
     else if (arg === '-m' || arg === '--message') opts.message = argv[++i] || ''
     else if (arg === '-h' || arg === '--help') {
       console.log(`用法：node scripts/publish.cjs [导出文件路径] [选项]
 
 选项：
+  --from-dir <目录>     直接从本地同步目录（如 blog-data/）构建并发布（自动过滤草稿）
   -m, --message <文本>  自定义 Git 提交信息（默认自动根据文章变化生成）
   -y, --yes             跳过发布前确认，直接提交并推送
   --dry-run             仅检查并预览将要发布的变化，不提交也不推送
@@ -151,30 +161,88 @@ function askConfirm(question) {
   })
 }
 
+/** 直接从本地目录（blog-data/blog.json + images/）组装只读阅读版 HTML 与外置图片集合（自动剔除草稿） */
+function loadFromDataDir(dir) {
+  const manifestPath = path.join(dir, 'blog.json')
+  if (!fs.existsSync(manifestPath)) throw Error('找不到本地数据文件：' + manifestPath)
+  const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  if (!raw || !Array.isArray(raw.posts)) throw Error('本地 blog.json 格式不正确')
+  const publicPosts = raw.posts
+    .filter((p) => !p.draft)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    .map(({ id, title, body, date, cat, images }) => ({
+      id,
+      title,
+      body,
+      date,
+      cat,
+      draft: false,
+      ...(images && Object.keys(images).length ? { images: { ...images } } : {}),
+    }))
+  const files = new Map()
+  for (const post of publicPosts) {
+    if (!post.images) continue
+    for (const ref of Object.values(post.images)) {
+      if (typeof ref === 'string' && /^images\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/.test(ref)) {
+        const imgPath = path.join(dir, ref)
+        if (!fs.existsSync(imgPath)) throw Error('本地目录缺少文章插图：' + imgPath)
+        files.set(ref, fs.readFileSync(imgPath))
+      }
+    }
+  }
+  const snapshot = { name: raw.name, bio: raw.bio, about: raw.about, posts: publicPosts }
+  const editorHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+  const readerHtml = editorHtml
+    .replace(/\s*<button\s+id="write"[\s\S]*?<\/button>/, '')
+    .replace(
+      /(<script type="application\/json" id="published">)\s*null\s*<\/script>/,
+      (_, tag) => tag + JSON.stringify(snapshot).replaceAll('<', '\\u003c') + '</script>',
+    )
+  const ext = externalize(readerHtml)
+  for (const [k, v] of files) ext.files.set(k, v)
+  return ext
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
 
-  // 1. 选择来源文件（命令行指定 > 下载目录中更新的导出页 > 现有 site/index.html）
+  // 1. 选择来源（显式 --from-dir > 命令行文件 > 下载目录更新导出页 > 更新的 blog-data/ > 现有 site/index.html）
+  const siteMtime = fs.existsSync(siteFile) ? fs.statSync(siteFile).mtimeMs : 0
   let sourceFile = opts.file ? path.resolve(opts.file) : null
-  if (!sourceFile && !opts.noDownloads) {
-    const siteMtime = fs.existsSync(siteFile) ? fs.statSync(siteFile).mtimeMs : 0
+  let dataDir = opts.fromDir ? path.resolve(opts.fromDir) : null
+
+  if (!sourceFile && !dataDir && !opts.noDownloads) {
     sourceFile = findNewestDownload(siteMtime)
   }
+  if (!sourceFile && !dataDir && !opts.noDownloads) {
+    const manifestPath = path.join(defaultDataDir, 'blog.json')
+    if (fs.existsSync(manifestPath) && fs.statSync(manifestPath).mtimeMs > siteMtime + 1000) {
+      dataDir = defaultDataDir
+    }
+  }
 
-  if (sourceFile && !fs.existsSync(sourceFile)) throw Error('找不到文件：' + sourceFile)
-  const incomingHtml = fs.readFileSync(sourceFile || siteFile, 'utf8')
-  readPublished(incomingHtml)
-  // 插图拆成 site/images/ 下的独立文件，阅读版网页里只留文件路径
-  const { html: targetHtml, files, snapshot: next } = externalize(incomingHtml)
+  let targetHtml, files, next, hero, sourceLabel
+  if (dataDir) {
+    ;({ html: targetHtml, files, snapshot: next, hero } = loadFromDataDir(dataDir))
+    sourceLabel = dataDir
+  } else {
+    if (sourceFile && !fs.existsSync(sourceFile)) throw Error('找不到文件：' + sourceFile)
+    const incomingHtml = fs.readFileSync(sourceFile || siteFile, 'utf8')
+    readPublished(incomingHtml)
+    // 插图拆成 site/images/ 下的独立文件，主视觉外置为 site/hero.webp，阅读版网页里只留文件路径
+    ;({ html: targetHtml, files, snapshot: next, hero } = externalize(incomingHtml))
+    sourceLabel = sourceFile
+  }
+
   const currentHtml = fs.existsSync(siteFile) ? fs.readFileSync(siteFile, 'utf8') : ''
   const newImages = [...files.keys()].filter((file) => !fs.existsSync(path.join(siteDir, file)))
   if (opts.dryRun) {
-    if (sourceFile) console.log('[预演] 将从以下文件导入到 site/index.html：', sourceFile)
+    if (sourceLabel) console.log('[预演] 将从以下来源导入到 site/index.html：', sourceLabel)
   } else {
     fs.mkdirSync(siteDir, { recursive: true })
     fs.writeFileSync(siteFile, targetHtml, 'utf8')
-    syncImages(siteDir, files, next)
-    if (sourceFile) console.log('已导入导出页：', sourceFile)
+    syncImages(siteDir, files, next, hero)
+    if (sourceLabel) console.log('已导入发布源：', sourceLabel)
   }
   if (newImages.length)
     console.log(

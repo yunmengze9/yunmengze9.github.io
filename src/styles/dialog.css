@@ -38,6 +38,25 @@ dialog .circle:hover {
   margin: 18px 0 3px;
   font-size: 13.5px;
 }
+.storage-card {
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #0a122e94;
+  border: 1px solid var(--line);
+}
+.storage-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.storage-meta strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.storage-card .tools {
+  margin: 12px 0 0;
+}
 input,
 textarea,
 select,
@@ -253,19 +272,116 @@ p.note-missing {
 #quota.warn {
   color: #ffd58a;
 }
+body:has(#workspace) > :is(.app-shell, #footer, #readProgress) {
+  display: none;
+}
+#workspace {
+  width: min(96%, 1680px);
+  margin: 0 auto;
+  padding: clamp(12px, 2vh, 28px) 0;
+  height: 100dvh;
+}
+#editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(300px, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+}
 #editor .tools {
-  margin: 8px 0;
+  margin: 0;
+  gap: 12px;
 }
-#editor .row {
-  margin-bottom: 2px;
-  padding-bottom: 0;
-  border-bottom: 0;
+#editor button:not(.pill) {
+  padding: 5px;
+  color: var(--blue);
 }
-#editor textarea {
-  font: 14px/1.7 var(--mono);
+#editor #remove {
+  color: #ffb6c4;
 }
-#preview {
-  max-height: 42vh;
+.writer-top button[value],
+#toggle,
+#quota {
+  margin-left: auto;
+}
+.writer-meta,
+.writer-panes {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 150px 180px;
+}
+#editor :is(input, select, textarea, #preview) {
+  margin: 0;
+}
+#editor #title {
+  font-size: clamp(21px, 2vw, 32px);
+  font-weight: 650;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.writer-panes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+.writer-panes:has([hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#editor :is(textarea, #preview) {
+  height: 100%;
+  resize: none;
+  padding: clamp(15px, 2.2vw, 36px);
+  font-size: 16px;
+  line-height: 1.95;
   overflow: auto;
-  padding: 8px 16px;
+  scrollbar-color: #7586b8 transparent;
+  background: #080e25cf;
+  border-radius: 20px;
+}
+#editor #preview {
+  background: #101b37ba;
+}
+#preview article {
+  margin: 0;
+}
+#preview article > :first-child {
+  margin-top: 0;
+}
+.writer-status {
+  color: var(--muted);
+}
+#count {
+  color: var(--ink);
+}
+@media (max-width: 720px) {
+  #workspace {
+    width: 94%;
+  }
+  #editor,
+  #editor .tools,
+  .writer-meta {
+    gap: 6px;
+  }
+  .writer-meta {
+    grid-template-columns: 1fr 1.3fr;
+  }
+  #title {
+    grid-column: 1/-1;
+  }
+  #editor .tools {
+    font-size: 12px;
+  }
+  #editor .pill,
+  #editor select,
+  #editor #date {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  #editor button:not(.pill) {
+    padding: 4px 2px;
+  }
+  #quota {
+    margin-left: 0;
+  }
 }

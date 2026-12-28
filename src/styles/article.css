@@ -193,9 +193,9 @@ a.pager-card.glass:focus-visible {
 .rail-toc .toc-title {
   padding: 0 10px 8px;
   color: #9fb5d9;
-  font: 600 11px/1.4 var(--mono);
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
 }
 .rail-toc nav {
   display: flex;
@@ -204,6 +204,10 @@ a.pager-card.glass:focus-visible {
 }
 .rail-toc nav button,
 .article-toc-mobile nav button {
+  position: relative;
+  isolation: isolate;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   justify-content: flex-start;
   gap: 8px;
   width: 100%;
@@ -215,8 +219,8 @@ a.pager-card.glass:focus-visible {
 .rail-toc nav button {
   padding: 7px 10px;
   border-radius: 11px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.65;
 }
 .rail-toc nav button:hover,
 .article-toc-mobile nav button:hover {
@@ -226,16 +230,23 @@ a.pager-card.glass:focus-visible {
 .rail-toc nav button.active,
 .article-toc-mobile nav button.active {
   color: #edfcff;
-  border-color: #94d6ff57;
+}
+:is(.rail-toc, .article-toc-mobile) nav button.active::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid #94d6ff57;
   background: linear-gradient(140deg, #6aceff3d, #7877ff41);
   box-shadow: inset 0 1px 2px #b7e8ff57;
-  text-shadow: 0 0 10px #72dfff7d;
 }
 .rail-toc .toc-index,
 .article-toc-mobile .toc-index {
   flex: none;
   color: #8ea4c9;
-  font: 500 10px/1.6 var(--mono);
+  font: 500 12px/1.6 var(--mono);
 }
 .rail-toc nav button.active .toc-index,
 .article-toc-mobile nav button.active .toc-index {
@@ -243,4 +254,15 @@ a.pager-card.glass:focus-visible {
 }
 .article-toc-mobile {
   display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .article-toc-mobile[open] nav {
+    animation: toc-open 220ms ease-out;
+  }
+  @keyframes toc-open {
+    from {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
 }

@@ -15,6 +15,9 @@ const esc = (s) =>
 const dataImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/
 // 发布脚本（scripts/site-images.cjs）将图片外置到 site/images/ 后生成的受控相对路径格式
 const fileImage = /^images\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/
+// 本地 IndexedDB / 目录直写加载到内存中的受控 Blob URL（仅允许出现在 post.images 字典中，导出时统一还原为 Base64）
+const blobScheme = 'blob'
+const blobImage = new RegExp('^' + blobScheme + ':[A-Za-z0-9:/.+_-]+$')
 const imageSyntax = new RegExp(
   '!\\[([^\\]]*)\\]\\((' + dataImage.source.slice(1, -1) + '|img:[\\w-]+)\\)',
   'g',
@@ -25,7 +28,8 @@ const blockImage = new RegExp('^\\s*' + imageSyntax.source + '\\s*$')
 const anyImage = /!\[([^\]]*)\]\([^)\s]*\)/g
 const isImageData = (value) => typeof value === 'string' && dataImage.test(value)
 const isImageSource = (value) =>
-  isImageData(value) || (typeof value === 'string' && fileImage.test(value))
+  isImageData(value) ||
+  (typeof value === 'string' && (fileImage.test(value) || blobImage.test(value)))
 /** 根据 `img:<id>` 引用键或直接 data URL 查找并校验合法图片地址（使用 Object.hasOwn 防止原型链污染） */
 const imageSource = (images, target) => {
   if (!target.startsWith('img:')) return isImageData(target) ? target : ''

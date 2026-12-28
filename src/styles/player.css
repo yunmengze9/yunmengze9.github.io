@@ -527,8 +527,10 @@
   height: 34px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #musicPanel {
+  .rail {
     --window-ease: cubic-bezier(0.32, 0, 0.18, 1);
+  }
+  #musicPanel {
     transition:
       border-color 280ms var(--window-ease),
       box-shadow 280ms var(--window-ease);

@@ -3,7 +3,7 @@
  * - importOld()：从 JSON 备份文件校验并恢复文章、草稿、插图与个人资料（含防误覆盖保护）
  * - download()：克隆当前 DOM，彻底剥离写作入口、草稿、运行态类名与临时音频，生成纯净的阅读版 index.html
  */
-import { data, cats, visible, key, legacy } from './store.js'
+import { data, cats, visible, legacy, resolveImageDataUrl, hasSavedData } from './store.js'
 import { save } from './editor.js'
 import { isImageData } from './format.js'
 /** 选择并校验旧博客 `.json` 备份文件，安全迁移分类与图片后写入本地存储 */
@@ -47,10 +47,9 @@ function importOld() {
           ...(Object.keys(kept).length ? { images: kept } : {}),
         }
       })
-      if (localStorage.getItem(key))
-        return alert('当前浏览器已有博客数据，为避免覆盖，已取消导入。')
+      if (hasSavedData()) return alert('当前浏览器已有博客数据，为避免覆盖，已取消导入。')
       if (confirm('导入 ' + clean.length + ' 篇文章（含草稿）及个人资料？'))
-        save({ name, bio, about, posts: clean })
+        await save({ name, bio, about, posts: clean })
     } catch {
       alert('无法读取备份，请检查文件和浏览器存储权限。')
     }
@@ -58,9 +57,10 @@ function importOld() {
   input.click()
 }
 
-/** 导出可公开部署的只读阅读版 `index.html`（自动剔除草稿、编辑器与一切浏览器运行态痕迹） */
-function download() {
+/** 导出可公开部署的只读阅读版 `index.html`（自动剔除草稿、编辑器与一切浏览器运行态痕迹，并将 Blob 图片还原为内嵌 Base64） */
+async function download() {
   const page = document.documentElement.cloneNode(true)
+  page.querySelector('#workspace')?.remove()
   page.querySelector('body')?.classList.remove('is-article')
   page.querySelector('dialog').replaceChildren()
   page.querySelector('dialog').removeAttribute('open')
@@ -78,6 +78,8 @@ function download() {
   const postView = page.querySelector('#postView')
   postView?.replaceChildren()
   postView?.setAttribute('hidden', '')
+  // 清空运行期动态渲染的首页文章卡片，避免本地 IndexedDB 生成的临时图片地址残留在导出 HTML 中
+  page.querySelector('#posts')?.replaceChildren()
   for (const view of page.querySelectorAll('.hero, .panel')) view.removeAttribute('hidden')
   page.querySelector('nav [data-action="home"]')?.classList.add('active')
   page.querySelector('title').textContent = data.name + "'s Blog"
@@ -90,9 +92,26 @@ function download() {
   const musicToggle = page.querySelector('#musicToggle')
   musicToggle?.classList.remove('is-playing')
   musicToggle?.setAttribute('aria-expanded', 'false')
+
+  // 将所有公开文章中的 IndexedDB/目录 Blob 图片转为自包含的 Base64 Data URL，绝不泄漏临时地址
+  const exportedPosts = await Promise.all(
+    visible().map(async (post) => {
+      if (!post.images || !Object.keys(post.images).length) return post
+      const resolved = {}
+      for (const [name, value] of Object.entries(post.images)) {
+        const dataUrl = await resolveImageDataUrl(value)
+        if (isImageData(dataUrl) || (typeof dataUrl === 'string' && dataUrl.startsWith('images/')))
+          resolved[name] = dataUrl
+      }
+      return Object.keys(resolved).length
+        ? { ...post, images: resolved }
+        : { ...post, images: undefined }
+    }),
+  )
+
   page.querySelector('#published').textContent = JSON.stringify({
     ...data,
-    posts: visible(),
+    posts: exportedPosts,
   }).replaceAll('<', '\\u003c')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(

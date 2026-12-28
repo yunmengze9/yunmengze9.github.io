@@ -24,23 +24,10 @@ function bundle(entry) {
   return result.outputFiles[0].text
 }
 
-// 通过 <img> 标签加载的 SVG 无法请求外部子图片，必须将内部引用的位图全部内联为 Base64 Data URL
-function artwork() {
-  const svg = source('assets/vegas-layout.svg').replace(
-    /href="([\w-]+\.(jpg|webp|png))"/g,
-    (_, file, ext) => {
-      const bytes = fs.readFileSync(path.join(root, 'src/assets', file))
-      return (
-        'href="data:image/' +
-        (ext === 'jpg' ? 'jpeg' : ext) +
-        ';base64,' +
-        bytes.toString('base64') +
-        '"'
-      )
-    },
-  )
-  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
-}
+// 将首页主视觉直接内联为单层 WebP Base64 Data URL，避免 SVG 嵌套导致的双重 Base64 膨胀
+const heroFile = 'hero.webp'
+const heroBytes = fs.readFileSync(path.join(root, 'src/assets/voyager-v2.webp'))
+const artwork = () => 'data:image/webp;base64,' + heroBytes.toString('base64')
 
 const template = source('template.html')
 for (const marker of [
@@ -67,15 +54,18 @@ fs.writeFileSync(path.join(root, 'index.html'), editor)
 
 // 仅复用 site/index.html 中已发布的公开文章快照，绝不读取本地浏览器存储中的私人草稿
 if (process.argv.includes('--reader')) {
-  const file = path.join(root, 'site/index.html')
+  const siteDir = path.join(root, 'site')
+  const file = path.join(siteDir, 'index.html')
   const published = readPublished(fs.readFileSync(file, 'utf8'))
   const reader = editor
     .replace(/\s*<button\s+id="write"[\s\S]*?<\/button>/, '')
+    .replace(/(<img\b[^>]*\bclass="art"[^>]*\bsrc=")[^"]+(")/, '$1' + heroFile + '$2')
     .replace(
       /(<script type="application\/json" id="published">)\s*null\s*<\/script>/,
       (_, tag) => tag + JSON.stringify(published).replaceAll('<', '\\u003c') + '</script>',
     )
   require('node:assert/strict').deepEqual(readPublished(reader), published)
+  fs.writeFileSync(path.join(siteDir, heroFile), heroBytes)
   fs.writeFileSync(file, reader)
   console.log('阅读版已更新，保留已发布文章', published.posts.length)
 }

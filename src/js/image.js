@@ -9,10 +9,10 @@ const MAX_INPUT_BYTES = 20 * 1024 * 1024
 const MAX_PIXELS = 50_000_000
 const MAX_WIDTH = 1600
 const MAX_HEIGHT = 8000
-// 整个博客共用约 5 MB 的 localStorage，单张插图目标压至 250 KB 内（硬上限 600 KB）
+// 兼顾线上加载速度与 GitHub Pages 空间，单张插图目标压至 250 KB 内（硬上限 1 MB，GIF 上限 2 MB）
 const TARGET_BYTES = 250 * 1024
-const HARD_LIMIT_BYTES = 600 * 1024
-const GIF_LIMIT_BYTES = 800 * 1024
+const HARD_LIMIT_BYTES = 1024 * 1024
+const GIF_LIMIT_BYTES = 2 * 1024 * 1024
 const FAILED = '图片压缩失败，请重试或换一张图片。'
 
 /** 将 Blob 读取为 Base64 Data URL 字符串 */
@@ -102,7 +102,7 @@ async function prepareImage(file) {
   if (!ACCEPTED.includes(file.type)) throw new Error('只支持 PNG、JPEG、WebP 或 GIF 图片。')
   if (file.size > MAX_INPUT_BYTES) throw new Error('图片文件过大（超过 20 MB），请先压缩后再插入。')
   if (file.type === 'image/gif') {
-    if (file.size > GIF_LIMIT_BYTES) throw new Error('GIF 图片超过 800 KB，请压缩后再插入。')
+    if (file.size > GIF_LIMIT_BYTES) throw new Error('GIF 图片超过 2 MB，请压缩后再插入。')
     return { dataUrl: await readDataUrl(file), bytes: file.size }
   }
 
