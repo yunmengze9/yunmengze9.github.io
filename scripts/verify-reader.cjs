@@ -1,9 +1,15 @@
+/**
+ * 线上阅读版发布前安检脚本（scripts/verify-reader.cjs）
+ * 本地与 GitHub Actions 部署前均会运行：确保 `site/` 目录仅包含白名单文件与安全格式的媒体资源、
+ * `#write` 写作按钮已被彻底移除、公开文章数据合法且绝不包含私人草稿。
+ */
 const fs = require('node:fs')
 const path = require('node:path')
 const { folder, verifyImages } = require('./site-images.cjs')
 const musicFolder = 'music'
 const musicFile = /\.(?:mp3|m4a|ogg|wav|flac|jpe?g|png|webp|svg)$/i
 
+/** 解析并校验阅读版 HTML 中的 `#published` 数据快照（若残留 `#write` 按钮或草稿则立即抛错拦截） */
 function readPublished(html) {
   const match = html.match(/<script type="application\/json" id="published">([\s\S]*?)<\/script>/)
   if (!match || /<button\b[^>]*\bid="write"/.test(html))
@@ -13,6 +19,7 @@ function readPublished(html) {
     throw Error('阅读版缺少公开数据或包含草稿')
   return snapshot
 }
+/** 校验可选的 `site/music/` 目录：仅允许单层普通音频与封面图片文件，防止混入脚本或子目录 */
 function verifyMusic(site) {
   const dir = path.join(site, musicFolder)
   let stat
@@ -29,6 +36,7 @@ function verifyMusic(site) {
     if (!musicFile.test(name)) throw Error('site/music/' + name + ' 不是受支持的音频或图片格式')
   }
 }
+/** 校验整个 `site/` 发布目录的文件白名单、音乐目录与文章插图引用完整性 */
 function verifyFiles(site) {
   const files = fs
     .readdirSync(site)

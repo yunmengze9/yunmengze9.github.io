@@ -1,15 +1,21 @@
+/**
+ * 本地插图压缩与元数据剥离模块（image.js）
+ * 在浏览器端离线完成图片校验、尺寸缩放、WebP/JPEG 阶梯压缩以及小 PNG 无损去 EXIF/文本块，
+ * 既控制 localStorage 体积，又防止拍摄地理位置等隐私元数据泄露到公开页面。
+ */
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const MAX_INPUT_BYTES = 20 * 1024 * 1024
-// Decoding is width × height × 4 bytes; 50 MP is about 200 MB and still covers 48 MP phone photos.
+// 位图解码内存约为 宽 × 高 × 4 字节；5000 万像素约占 200 MB，足以覆盖主流 48MP 手机原图同时防止内存溢出
 const MAX_PIXELS = 50_000_000
 const MAX_WIDTH = 1600
 const MAX_HEIGHT = 8000
-// Every post lives in one localStorage entry of roughly 5 MB, so keep pictures small.
+// 整个博客共用约 5 MB 的 localStorage，单张插图目标压至 250 KB 内（硬上限 600 KB）
 const TARGET_BYTES = 250 * 1024
 const HARD_LIMIT_BYTES = 600 * 1024
 const GIF_LIMIT_BYTES = 800 * 1024
 const FAILED = '图片压缩失败，请重试或换一张图片。'
 
+/** 将 Blob 读取为 Base64 Data URL 字符串 */
 const readDataUrl = (blob) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -18,6 +24,7 @@ const readDataUrl = (blob) =>
     reader.readAsDataURL(blob)
   })
 
+/** 通过临时 Object URL 解码图片文件，完成后立即释放句柄 */
 function load(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
@@ -37,6 +44,7 @@ function load(file) {
 const toBlob = (canvas, type, quality) =>
   new Promise((resolve) => canvas.toBlob(resolve, type, quality))
 
+/** 按给定缩放比例将图像绘制到新 Canvas 上（开启高质量平滑插值） */
 function render(source, scale) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round((source.naturalWidth || source.width) * scale))
@@ -49,7 +57,7 @@ function render(source, scale) {
   return canvas
 }
 
-// Prefer WebP (smaller, keeps transparency); fall back to JPEG on older browsers.
+/** 优先编码为体积更小且支持透明通道的 WebP；老旧环境不支持时自动铺白底回退为 JPEG */
 async function encode(canvas, quality) {
   const webp = await toBlob(canvas, 'image/webp', quality)
   if (webp && webp.type === 'image/webp') return webp
@@ -69,7 +77,7 @@ async function encode(canvas, quality) {
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 const PNG_METADATA = new Set(['tEXt', 'zTXt', 'iTXt', 'eXIf', 'tIME'])
 
-// Returns the PNG without text/EXIF chunks, or null if the file is not a well-formed PNG.
+/** 无损剔除 PNG 文件中的文本注释、EXIF 与时间戳数据块；若非合法 PNG 结构则返回 null */
 async function stripPng(file) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!PNG_SIGNATURE.every((byte, i) => bytes[i] === byte)) return null
@@ -86,6 +94,10 @@ async function stripPng(file) {
   return null
 }
 
+/**
+ * 编辑器插入图片的主处理入口：
+ * 校验格式与尺寸 → GIF 限额直通 / 小 PNG 无损去元数据 / 照片与大图多档位压缩 → 返回安全 Data URL。
+ */
 async function prepareImage(file) {
   if (!ACCEPTED.includes(file.type)) throw new Error('只支持 PNG、JPEG、WebP 或 GIF 图片。')
   if (file.size > MAX_INPUT_BYTES) throw new Error('图片文件过大（超过 20 MB），请先压缩后再插入。')
@@ -101,8 +113,7 @@ async function prepareImage(file) {
   if (width * height > MAX_PIXELS)
     throw new Error('图片分辨率过高（超过 5000 万像素），请先缩小后再插入。')
   const fit = Math.min(1, MAX_WIDTH / width, MAX_HEIGHT / height)
-  // Small screenshots and diagrams stay lossless. JPEG and WebP are always re-encoded so
-  // camera metadata such as GPS location never reaches the public page.
+  // 小尺寸截图与示意图保留 PNG 无损锐度；JPEG/WebP 始终走 Canvas 重编码以彻底抹除相机 GPS 等 EXIF 信息
   const original =
     fit === 1 && file.type === 'image/png' && file.size <= HARD_LIMIT_BYTES
       ? await stripPng(file)
@@ -110,7 +121,7 @@ async function prepareImage(file) {
   if (original && original.size <= TARGET_BYTES)
     return { dataUrl: await readDataUrl(original), bytes: original.size }
 
-  // Decode the full-size source once; smaller attempts are scaled from this canvas.
+  // 仅将原图按最大尺寸解码绘制一次，后续更低分辨率尝试均从此基准画布二次缩放
   const base = render(img, fit)
   let best = original
   for (const [scale, quality] of [

@@ -1,3 +1,10 @@
+/**
+ * Playwright 端到端全流程回归测试（tests/blog.cjs）
+ * 启动无头浏览器验证：离线 3:1 主视觉与夜景背景、桌面左常驻栏/窄屏顶栏自适应、液态玻璃滑块与首屏错峰动效、
+ * 320～1360px 全断点零横向溢出、4 大栏目筛选与写作模板、草稿隔离、插图压缩/去隐私块/缩略图、
+ * 阅读版导出与插图外置、旧分类自动迁移、深链与上下篇翻页、备份导入恢复、文章目录 TOC/阅读进度条，
+ * 以及双模式音乐播放器的 FLIP 折叠、跨路由不断音与导出零状态泄漏。
+ */
 const { chromium } = require('playwright')
 const fs = require('fs'),
   os = require('os'),
@@ -229,7 +236,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         ]
       })
     ).map((data) => Buffer.from(data, 'base64'))
-    // A tEXt chunk stands in for metadata that must not reach the public page.
+    // 构造一个携带模拟 GPS 隐私信息的 PNG tEXt 文本块，验证插入编辑器后隐私块被彻底剥离
     const secret = Buffer.from('Comment\0GPS 31.2N 121.4E')
     const chunk = Buffer.alloc(12 + secret.length)
     chunk.writeUInt32BE(secret.length, 0)
@@ -299,7 +306,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     if (helloThumbInfo.width !== 1600 || !helloThumbInfo.src.startsWith('data:image/webp'))
       throw Error('thumb is not the first image')
     if (helloThumbInfo.alt !== '') throw Error('thumb alt')
-    // Card and list views both keep the thumbnail, at every common width.
+    // 验证卡片网格与列表两种视图在所有常见视口宽度下均正常显示缩略图且不产生横向溢出
     for (const width of [320, 390, 720, 900, 960, 1200]) {
       await p.setViewportSize({ width, height: 850 })
       const thumb = p.locator('.post').filter({ hasText: 'hello' }).locator('.post-thumb img')
@@ -421,7 +428,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     if ((await exportedThumb.count()) !== 1) throw Error('exported home thumb')
     await exportedThumb.scrollIntoViewIfNeeded()
     await exportedThumb.evaluate((img) => img.decode())
-    // What the publish script does: pictures move out of the page into site/images/.
+    // 模拟 scripts/publish.cjs 的线上发布流程：将内嵌 Base64 插图拆分到临时 site/images/ 目录并校验只读页
     const site = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-site-'))
     try {
       const out = externalize(exportedHtml)
@@ -507,7 +514,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     }
     if (await p.locator('.post-thumb').count()) throw Error('thumb on text-only post')
     if ((await p.title()) !== "Old's Blog") throw Error('legacy home title')
-    // Directly loading an article address renders the article without visiting home first.
+    // 验证直接访问带 `#post-<id>` 的深链地址时，无需先经过首页即可直接渲染目标文章
     await p.goto('about:blank')
     await p.goto(indexUrl + '#post-6')
     await checkArticle('test6')
@@ -516,7 +523,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       throw Error('deep link body')
     if (!(await p.locator('#postView [data-action="edit"]').count()))
       throw Error('local edit action')
-    // Unknown ids show a friendly empty state on the article route.
+    // 访问不存在的文章编号时，在文章路由内展示友好的 404 空状态提示
     await p.evaluate(() => {
       location.hash = '#post-999999'
     })
@@ -530,7 +537,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       location.hash = '#post-4'
     })
     await checkArticle('test4')
-    // Pagination follows visible() order: prev = test5, next = test3.
+    // 上下篇翻页顺序严格遵循 visible() 的日期/编号倒序：上一篇为 test5，下一篇为 test3
     const pager = p.locator('.article-pager a')
     if ((await pager.count()) !== 2) throw Error('pager count')
     const pagerHrefs = await pager.evaluateAll((links) => links.map((a) => a.getAttribute('href')))
@@ -554,7 +561,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await click('返回首页')
     await checkHome()
     if ((await p.title()) !== "Old's Blog") throw Error('legacy home title after back')
-    // Archive results are links too: choosing one closes the dialog and opens the article.
+    // 归档弹窗中的文章条目同样为原生链接：点击后自动关闭弹窗并跳转打开目标文章
     await click('归档')
     const archiveLink = p.locator('#modal .archive').filter({ hasText: 'test5' })
     if ((await archiveLink.evaluate((el) => el.tagName)) !== 'A') throw Error('archive element')
@@ -619,8 +626,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         !(await first.evaluate((card) => card.style.getPropertyValue('--shine-x')))
       )
         throw Error('glass highlight')
-      // This snapshot is refreshed by `npm run build:reader`; fresh reader exports are
-      // covered above, so only click through when the snapshot has the article view.
+      // site/index.html 由 `npm run build:reader` 同步刷新；当存在公开文章时验证点击进入只读文章页且不含编辑入口
       if (await p.locator('#postView').count()) {
         const href = await first.getAttribute('href')
         const title = (await first.locator('h3').innerText()).trim()
@@ -690,14 +696,14 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await restoredImage.locator('img').evaluate((img) => img.decode())
       if ((await restoredImage.locator('figcaption').innerText()) !== '恢复图')
         throw Error('imported image')
-      // Converting the open article to a draft returns to home and clears the hash.
+      // 将正在阅读的文章转为草稿后，应自动退回首页并清空地址栏中的失效 Hash
       await restored.getByText('编辑文章', { exact: true }).click()
       await restored.getByRole('button', { name: '转为草稿', exact: true }).click()
       await restored.locator('.hero').waitFor({ state: 'visible' })
       if (new URL(restored.url()).hash) throw Error('draft post hash')
       if (await restored.locator('#postView').isVisible()) throw Error('draft post view')
       if (await restored.locator('.post').count()) throw Error('draft still published')
-      // A published article deleted while it is open also returns to home.
+      // 在阅读页直接删除已发布文章后，同样应自动退回干净的首页视图
       await restored.getByText('写文章', { exact: true }).click()
       await restored.fill('#title', 'delete me')
       await restored.fill('#body', 'temporary')
@@ -712,7 +718,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (new URL(restored.url()).hash) throw Error('deleted article hash')
       if (await restored.locator('#postView').isVisible()) throw Error('deleted article view')
       if (await restored.locator('.post').count()) throw Error('deleted article card')
-      // Deleting the draft from the draft box also leaves the home view clean.
+      // 从草稿箱中删除草稿后，弹窗关闭且首页保持干净无残留
       await restored.getByText('写文章', { exact: true }).click()
       await restored.getByText('草稿箱（1）', { exact: true }).click()
       const draftArchive = restored.locator('#modal .archive')
@@ -726,7 +732,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     } finally {
       await context.close()
     }
-    // Music player: local preview, playback across routes and clean export state.
+    // 音乐播放器与长文阅读目录专项测试：覆盖内置歌单、本地音频试听、FLIP 折叠动画、跨页不断音与导出零泄漏
     const wav = (() => {
       const sampleRate = 8000
       const samples = sampleRate * 60
@@ -835,7 +841,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
             : null
         })
 
-      // 1. Desktop persistent panel, collapsed playlist drawer, album cover and preview button.
+      // 1. 桌面端左栏常驻播放器：默认收起歌单抽屉、异步解码专辑封面、展开歌单后显示「本地试听」
       if ((await music.locator('#musicToggle').count()) !== 1) throw Error('music toggle')
       if (await music.locator('#musicPanel').isHidden()) throw Error('desktop music panel hidden')
       if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
@@ -866,7 +872,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       const pickButton = music.getByRole('button', { name: '本地试听', exact: true })
       if ((await pickButton.count()) !== 1) throw Error('music pick button')
       if (await music.locator('audio').count()) throw Error('audio element in DOM')
-      // On desktop, #musicFold expands/collapses details but never hides the rail panel.
+      // 桌面端点击 #musicFold 仅切换展开/紧凑迷你形态，绝不会把左栏播放器整块隐藏；且连点中途可平滑反向折叠
       const fold = music.locator('#musicPanel .music-head #musicFold')
       if ((await fold.getAttribute('aria-label')) !== '收起播放器') throw Error('fold label')
       const foldPosition = () =>
@@ -896,7 +902,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         throw Error('desktop expand mode')
       if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
         throw Error('desktop expanded')
-      // Reverse the fold before it finishes, with the playlist still open.
+      // 在歌单打开的状态下中途打断并反向触发折叠动画，验证圆角、最终高度与 inert 状态均无异常
       await fold.evaluate(async (button) => {
         const panel = button.closest('#musicPanel')
         const settle = () => Promise.all(panel.getAnimations().map((a) => a.finished))
@@ -924,7 +930,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
           throw Error('interrupted player fold')
       })
 
-      // 2. Keep the same silent WAV playing throughout navigation and export.
+      // 2. 注入内存生成的 60 秒静音 WAV 音频，在后续所有路由跳转、断点缩放与页面导出过程中持续播放不中断
       const chooserPromise = music.waitForEvent('filechooser')
       await pickButton.click()
       const chooser = await chooserPromise
@@ -967,7 +973,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if ((await music.locator('#musicPlay').getAttribute('aria-label')) !== '播放')
         throw Error('music play label')
 
-      // 3. Seek, mute and volume controls.
+      // 3. 验证进度条拖拽定位、静音切换与音量滑块联动
       await music.locator('#musicSeek').evaluate((el) => {
         el.value = '50'
         el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1000,7 +1006,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (Number(await music.locator('#musicVolume').inputValue()) !== 0.35)
         throw Error('music volume slider')
 
-      // 4. Article route: compact player, TOC, progress and playback survive every switch.
+      // 4. 切入文章路由：验证播放器自动折叠为紧凑态、桌面左栏与移动端折叠目录跳转、阅读进度条推进且全程不断音
       await music.click('#musicPlay')
       await music.waitForFunction(
         () => window.__musicAudios?.[0] && !window.__musicAudios[0].paused,
@@ -1036,7 +1042,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
           .evaluate((button) => button.classList.contains('is-playing')))
       )
         throw Error('music toggle in article')
-      // Desktop TOC renders from the h3 headings and jumps smoothly.
+      // 验证桌面端根据正文 h3 小节自动渲染左栏目录，点击章节平滑滚动到位并更新激活高亮
       if (await music.locator('#articleToc').isHidden()) throw Error('desktop toc hidden')
       const tocButtons = music.locator('#articleToc [data-action="scrollToSection"]')
       if ((await tocButtons.count()) !== 3) throw Error('desktop toc count')
@@ -1070,7 +1076,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         throw Error('article player did not expand')
       if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
         throw Error('article expanded aria')
-      // Breakpoint switch: desktop rail -> mobile popup, audio untouched.
+      // 跨 960px 断点缩放到移动端视口：左栏播放器自动切为隐藏弹出层、目录切为移动端折叠抽屉，音频实例保持播放
       await music.setViewportSize({ width: 390, height: 850 })
       await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       if (!(await music.locator('#musicPanel').isHidden()))
@@ -1096,7 +1102,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       )
       if (await mobileToc.evaluate((details) => details.open))
         throw Error('mobile toc stayed open after jump')
-      // Mobile popup: open, Escape, reopen, outside click.
+      // 移动端悬浮播放器交互：点击音符打开、按 Escape 关闭、重开、点关闭叉号及点击面板外部关闭
       await music.evaluate(() => scrollTo(0, 0))
       await music.click('#musicToggle')
       if (await music.locator('#musicPanel').isHidden()) throw Error('mobile music did not open')
@@ -1131,7 +1137,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       if (!(await music.locator('#musicPanel').isHidden())) throw Error('music outside close')
       if ((await audioState()).paused) throw Error('music paused after outside click')
-      // Back on desktop the article player returns to compact automatically.
+      // 切回桌面端视口后，文章页播放器自动恢复为左栏紧凑迷你形态
       await music.setViewportSize({ width: 1360, height: 920 })
       await music.locator('#musicPanel').waitFor({ state: 'visible' })
       if (await music.locator('#musicPanel').isHidden()) throw Error('desktop article panel hidden')
@@ -1164,7 +1170,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
         throw Error('home player not expanded')
 
-      // Switch between articles with duplicate headings and no headings.
+      // 在包含重复同名标题与无标题的文章间来回快速切换，验证目录不会残留旧条目且进度条随异步图片撑高自动重算
       for (const id of [502, 503, 502, 503]) {
         await music.evaluate((id) => {
           location.hash = 'post-' + id
@@ -1206,7 +1212,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await music.keyboard.press('Escape')
       await music.locator('header nav [data-action="home"]').click()
 
-      // 5. Both music layouts stay inside the viewport at every common width.
+      // 5. 验证桌面常驻态与移动端展开态在各种横竖屏尺寸下均保持在视口之内且无横向溢出
       for (const width of [1200, 1360]) {
         await music.setViewportSize({ width, height: 850 })
         if (await music.locator('#musicPanel').isHidden())
@@ -1237,7 +1243,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       await music.setViewportSize({ width: 1360, height: 920 })
       await music.locator('#musicPanel').waitFor({ state: 'visible' })
 
-      // 6. Export with the panel collapsed and a local track loaded: nothing leaks.
+      // 6. 在播放器处于紧凑态且加载了本地 blob 音频时导出阅读版：验证导出 HTML 纯净无运行态类名或 blob: 泄漏，且不打断当前播放
       await music.click('#musicFold')
       if (
         !(await music

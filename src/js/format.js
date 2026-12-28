@@ -1,3 +1,9 @@
+/**
+ * 文本转义与轻量 Markdown 排版解析模块（format.js）
+ * 负责 HTML 防注入转义、正文 Markdown 子集渲染（标题/列表/代码块/加粗/行内代码/插图）、
+ * 文章卡片纯文本摘要提取以及首张有效缩略图识别。
+ */
+/** 转义 HTML 特殊字符，防止正文或标题中的尖括号/引号触发 XSS 注入 */
 const esc = (s) =>
   String(s)
     .replaceAll('&', '&amp;')
@@ -5,19 +11,22 @@ const esc = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
+// 允许的内嵌 Base64 位图格式（显式排除 SVG data URL 以防内嵌脚本）
 const dataImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/
-// The publish script moves pictures next to the reader page (scripts/site-images.cjs).
+// 发布脚本（scripts/site-images.cjs）将图片外置到 site/images/ 后生成的受控相对路径格式
 const fileImage = /^images\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/
 const imageSyntax = new RegExp(
   '!\\[([^\\]]*)\\]\\((' + dataImage.source.slice(1, -1) + '|img:[\\w-]+)\\)',
   'g',
 )
+// 独占一行的图片语法会被渲染为带图注的块级 <figure>
 const blockImage = new RegExp('^\\s*' + imageSyntax.source + '\\s*$')
-// Any image-like marker, valid or not; used to keep markup out of summaries and search.
+// 匹配任意形似 Markdown 图片的标记（无论地址是否合法），用于在卡片摘要与全文搜索中剥离图片标记
 const anyImage = /!\[([^\]]*)\]\([^)\s]*\)/g
 const isImageData = (value) => typeof value === 'string' && dataImage.test(value)
 const isImageSource = (value) =>
   isImageData(value) || (typeof value === 'string' && fileImage.test(value))
+/** 根据 `img:<id>` 引用键或直接 data URL 查找并校验合法图片地址（使用 Object.hasOwn 防止原型链污染） */
 const imageSource = (images, target) => {
   if (!target.startsWith('img:')) return isImageData(target) ? target : ''
   const id = target.slice(4)
@@ -25,7 +34,9 @@ const imageSource = (images, target) => {
   return isImageSource(value) ? value : ''
 }
 
+/** 移除文本中的图片语法；keepCaption 为 true 时保留方括号里的图注文字供全文搜索命中 */
 const stripImages = (text, keepCaption = false) => text.replace(anyImage, keepCaption ? '$1' : '')
+/** 提取正文第一行非空纯文本作为文章卡片摘要（最多截取 100 字） */
 function summary(body) {
   for (const line of body.split('\n')) {
     const text = stripImages(line).replace(/\s+/g, ' ').trim().replace(/^#+ /, '')
@@ -34,8 +45,9 @@ function summary(body) {
   return ''
 }
 
+/** 将轻量 Markdown 正文安全渲染为 `<article class="note">` HTML 字符串 */
 function note(body, images = {}) {
-  // NUL marks placeholders in inline(), so it must not come from the text itself.
+  // inline() 使用 NUL (\u0000) 作为暂存占位符边界，因此先剔除原文本中可能含有的 NUL 字符
   const lines = body.replaceAll('\u0000', '').split('\n'),
     html = []
   const source = (target) => imageSource(images, target)
@@ -53,7 +65,7 @@ function note(body, images = {}) {
     const src = source(target),
       caption = alt.trim()
     if (!src) return missing(caption, 'p')
-    // The caption already describes the picture; repeating it as alt makes screen readers say it twice.
+    // 块级图片已有 <figcaption> 描述内容，img alt 置空可避免读屏软件重复朗读两遍
     return (
       '<figure class="note-figure">' +
       picture(src, '') +
@@ -61,6 +73,7 @@ function note(body, images = {}) {
       '</figure>'
     )
   }
+  // 处理行内语法：先保护 `行内代码` 与行内图片，再对剩余文本做 HTML 转义和 **加粗** 替换
   const inline = (s) => {
     const kept = []
     const hold = (markup) => '\u0000' + (kept.push(markup) - 1) + '\u0000'
@@ -98,12 +111,15 @@ function note(body, images = {}) {
   return '<article class="note">' + html.join('') + '</article>'
 }
 
+/**
+ * 提取文章正文中的第一张有效图片作为列表/卡片缩略图；
+ * 严格跳过围栏代码块与行内代码中的图片示例语法，保持与 note() 渲染规则一致。
+ */
 function firstImage(body, images = {}) {
-  // Strip NUL first, matching note(); split lines and walk them with the same fence rules.
+  // 先剔除 NUL 字符并按与 note() 完全相同的围栏代码块规则逐行扫描
   const lines = body.replaceAll('\u0000', '').split('\n')
   const inlineImage = (text) => {
-    // Hide inline code with NUL placeholders exactly like note()'s inline(), so an image
-    // marker inside a code span is ignored while a code span inside a caption is not.
+    // 先用 NUL 占位符隐藏行内代码，使代码里的 `![](...)` 被忽略，而图注里的反引号仍能保留
     const code = []
     const processed = text.replace(/`([^`]+)`/g, (_, value) => {
       code.push(value)
@@ -124,11 +140,11 @@ function firstImage(body, images = {}) {
     const fence = line.match(/^(```|~~~)(.*)$/)
     if (fence) {
       while (++i < lines.length && lines[i].trim() !== fence[1]) {
-        // Fenced code never contributes a thumbnail, just like note() never renders it.
+        // 围栏代码块内部的示例文本不参与缩略图提取
       }
       continue
     }
-    // note() recognises a whole-line image before it processes inline code.
+    // 与 note() 一致：先识别独占一行的块级图片，再回退扫描行内图片
     const block = line.match(blockImage)
     if (block) {
       const src = imageSource(images, block[2])

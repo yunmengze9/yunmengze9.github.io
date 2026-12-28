@@ -1,4 +1,4 @@
-/* Music player: persistent rail card on desktop, popup on narrow screens. */
+/* 内置音乐播放器样式（player.css）：桌面端常驻左栏卡片（支持紧凑折叠），窄屏端悬浮弹出面板 */
 #musicToggle {
   position: relative;
   border: 1px solid transparent;
@@ -105,6 +105,7 @@
 .music-fold {
   display: none;
 }
+/* 桌面端(>960px)隐藏顶栏音符开关与面板关闭叉号，改用卡片右上角折叠箭头（#musicFold）切换展开/紧凑态 */
 @media (width > 960px) {
   #musicPanel {
     flex: none;
@@ -345,6 +346,7 @@
   scrollbar-width: thin;
   scrollbar-color: #7586b8 transparent;
 }
+/* 可折叠歌单抽屉：利用 CSS Grid 1fr/0fr 结合 inert 属性实现高度平滑伸缩 */
 .music-drawer {
   display: grid;
   grid-template-rows: 1fr;
@@ -462,7 +464,7 @@
   background: var(--blue);
   box-shadow: 0 0 9px #71e5ff;
 }
-/* Compact mini player used by article pages on desktop. */
+/* 桌面文章阅读页默认启用的紧凑迷你播放器形态（.is-compact），隐藏次要信息不打扰阅读 */
 .music-panel.is-compact .music-head {
   gap: 10px;
 }

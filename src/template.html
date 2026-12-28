@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Yun's Blog</title>
+    <!-- 构建脚本会将站点图标与社交分享元数据内联/固化到单文件网页中 -->
     <link rel="icon" type="image/svg+xml" href="{{favicon}}" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Yun's Blog" />
@@ -24,8 +25,11 @@
     </style>
   </head>
   <body>
+    <!-- 文章阅读页顶部细条阅读进度指示器（首页默认隐藏） -->
     <div id="readProgress" class="read-progress" hidden aria-hidden="true"><span></span></div>
+    <!-- 主布局容器：桌面端(>960px)为左常驻主控台 + 右主舞台双栏，窄屏自动降级为单栏 -->
     <main class="app-shell">
+      <!-- 左侧常驻主控台：承载站点名片、主导航、文章章节目录与音乐播放器 -->
       <aside class="rail">
         <header class="glass">
           <div class="rail-head">
@@ -60,6 +64,7 @@
                   <circle cx="16" cy="16" r="3" />
                 </svg>
               </button>
+              <!-- 仅本地离线写作版保留，生成线上只读阅读版时由构建/导出流程自动移除 -->
               <button id="write" class="pill primary" data-action="edit">
                 <svg viewBox="0 0 24 24">
                   <path d="M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1zM15 5l4 4" />
@@ -93,10 +98,14 @@
             </button>
           </nav>
         </header>
+        <!-- 文章目录（仅在文章阅读页且正文包含小节标题时动态渲染） -->
         <section id="articleToc" class="rail-toc glass" hidden aria-label="文章目录"></section>
+        <!-- 音乐播放器（桌面端常驻左栏，窄屏下作为顶部弹出的悬浮面板） -->
         <aside id="musicPanel" class="music-panel glass" hidden aria-label="音乐播放器"></aside>
       </aside>
+      <!-- 右侧主内容舞台：在「首页视图（Hero + 文章列表）」与「独立文章阅读视图」间切换 -->
       <div class="stage">
+        <!-- 首页 3:1 全幅主视觉插画区 -->
         <section class="hero">
           <img
             class="art"
@@ -116,6 +125,7 @@
             </div>
           </div>
         </section>
+        <!-- 首页文章面板：分类筛选胶囊 + 卡片/列表视图切换 + 文章容器 -->
         <section class="panel">
           <div class="row">
             <h2>最新文章</h2>
@@ -135,11 +145,15 @@
           </div>
           <div id="posts"></div>
         </section>
+        <!-- 独立文章阅读视图（路由 #post-<id> 激活时显示，同时隐藏首页 Hero 与列表） -->
         <section id="postView" hidden></section>
       </div>
     </main>
+    <!-- 页面底部居中版权页脚 -->
     <footer id="footer"></footer>
+    <!-- 通用模态弹窗容器：复用承载归档、关于、搜索、写作编辑器与草稿箱 -->
     <dialog id="modal"></dialog>
+    <!-- 线上只读阅读版的公开文章快照数据槽；本地写作版中保持为 null，改从 localStorage 读取 -->
     <script type="application/json" id="published">
       null
     </script>

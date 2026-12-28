@@ -1,3 +1,10 @@
+/**
+ * 双模式内置音乐播放器模块（player.js）
+ * - 桌面端（> 960px）：常驻左侧主控台，首页默认展开完整控制，进入文章页自动通过 FLIP 动画折叠为紧凑迷你态；
+ * - 窄屏端（<= 960px）：收纳为顶栏 `#musicToggle` 触发的悬浮弹出层，支持 Escape 与外部点击关闭；
+ * - 全程维护唯一的离屏 `Audio` 实例，确保跨路由切页、跨断点缩放以及导出阅读版时播放零中断，
+ *   并支持内置歌单与本地音频文件临时试听（页面卸载时自动回收 blob: 句柄）。
+ */
 import { reader } from './store.js'
 import { tracks as configuredTracks, resolveMusicAsset } from './playlist.js'
 
@@ -109,6 +116,7 @@ const escapeHtml = (value) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
+/** 将秒数格式化为 `MM:SS`（总时长可选向上取整以避免 0 秒短音频显示为 00:00） */
 function formatTime(seconds, roundUp = false) {
   const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
   const total = roundUp ? Math.ceil(safe) : Math.floor(safe)
@@ -125,6 +133,7 @@ function hasDuration() {
   return hasTrack() && Number.isFinite(audio.duration) && audio.duration > 0
 }
 
+/** 读取并规范化 `playlist.js` 中配置的内置歌单，过滤无效路径 */
 function normalizeTracks() {
   const list = []
   if (!Array.isArray(configuredTracks)) return list
@@ -144,11 +153,12 @@ function normalizeTracks() {
   return list
 }
 
+/** 异步预加载专辑封面：仅在图片成功解码且曲目未切走时替换占位黑胶图标，避免破图闪烁 */
 function renderCover(track) {
   const token = ++coverToken
   coverBox.innerHTML = FALLBACK_COVER
   if (!track || !track.cover) return
-  // Probe first so a broken image never gets inserted into the card.
+  // 先离屏探测加载，确认图片有效后再插入卡片容器
   const img = new Image()
   img.className = 'music-cover-img'
   img.alt = ''
@@ -157,7 +167,7 @@ function renderCover(track) {
     if (token === coverToken) coverBox.replaceChildren(img)
   })
   img.addEventListener('error', () => {
-    /* Keep the neon record placeholder. */
+    /* 封面加载失败时保留默认霓虹黑胶唱片矢量占位图 */
   })
   img.src = track.cover
 }
@@ -179,6 +189,7 @@ function showEmpty() {
   artistEl.removeAttribute('title')
 }
 
+/** 渲染歌单曲目列表与曲目计数，并按是否存在本地试听曲目控制「清空本地」按钮显隐 */
 function renderList() {
   listEl.hidden = tracks.length === 0
   if (listCountEl) listCountEl.textContent = String(tracks.length)
@@ -309,6 +320,7 @@ function onEnded() {
   selectTrack((current + 1) % tracks.length, true)
 }
 
+/** 拖动进度条时实时定位播放时间点 */
 function seekFromInput() {
   if (!hasDuration()) return
   const percent = Math.min(100, Math.max(0, Number(seekEl.value) || 0))
@@ -318,7 +330,7 @@ function seekFromInput() {
   try {
     audio.currentTime = time
   } catch {
-    /* Media without seeking support stays at its current position. */
+    /* 不支持随机跳转定位的流媒体保持当前播放位置 */
   }
 }
 
@@ -329,6 +341,7 @@ function volumeFromInput() {
   updateVolumeUI()
 }
 
+/** 释放所有本地试听音频创建的临时 `blob:` URL，防止内存泄漏 */
 function releaseLocalUrls() {
   for (const track of tracks) {
     if (!track.objectUrl) continue
@@ -403,6 +416,7 @@ function pickLocalFiles() {
   selectTrack(firstNew, true)
 }
 
+/** 切换歌单抽屉开关（使用 `inert` 配合 CSS Grid 0fr/1fr 实现无障碍且可平滑过渡的折叠） */
 function setDrawer(open) {
   view.drawer = open
   if (drawer) drawer.inert = !open
@@ -415,7 +429,7 @@ function stopFold() {
   foldAnimations.clear()
 }
 
-// Measure the live positions before cancelling so a second click can reverse mid-flight.
+// 先采样动画进行中的实时几何位置再取消旧动画，确保用户在折叠中途连点第二次也能丝滑反向衔接（FLIP 动画）
 function animateFold(expanded) {
   const parts = [coverBox, titleEl, seekEl, prevBtn, playBtn, nextBtn]
   const before = parts.map((el) => el.getBoundingClientRect())
@@ -467,6 +481,7 @@ function closePopup() {
   toggle.setAttribute('aria-expanded', 'false')
 }
 
+/** 根据当前视口断点（桌面/窄屏）与路由状态（首页/文章页）同步播放器的驻留形态 */
 function applyLayout(routeChanged = false) {
   if (!panel || !toggle) return
   const mobile = mobileQuery.matches
@@ -570,7 +585,7 @@ export function setupPlayer() {
 
   document.addEventListener('click', (event) => {
     if (!mobileQuery.matches || panel.hidden) return
-    // composedPath() still includes the panel after a click handler has re-rendered its icon.
+    // 使用 composedPath() 判断点击路径，避免按钮点击后重绘内部 SVG 图标导致 target 脱离面板被误判为外部点击
     const path = event.composedPath()
     if (path.includes(panel) || path.includes(toggle)) return
     closePopup()

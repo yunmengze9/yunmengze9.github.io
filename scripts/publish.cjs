@@ -1,3 +1,8 @@
+/**
+ * 一键发布脚本（scripts/publish.cjs）
+ * 自动扫描系统「下载」文件夹中最新导出的只读阅读版网页（或指定文件），写入 `site/index.html`，
+ * 拆分插图到 `site/images/`，运行发布安检，打印文章增删改摘要，经确认后自动提交并推送到 GitHub。
+ */
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -11,6 +16,7 @@ const siteDir = path.join(root, 'site')
 const siteFile = path.join(siteDir, 'index.html')
 const siteUrl = 'https://yunmengze9.github.io'
 
+/** 解析命令行参数（导出文件路径、自定义提交说明、免确认 -y、预演 --dry-run、跳过下载目录扫描等） */
 function parseArgs(argv) {
   const opts = { file: null, message: null, yes: false, dryRun: false, noDownloads: false }
   for (let i = 0; i < argv.length; i++) {
@@ -38,6 +44,7 @@ function parseArgs(argv) {
   return opts
 }
 
+/** 在项目根目录同步执行 Git 子命令 */
 function git(args, options = {}) {
   return execFileSync('git', args, {
     cwd: root,
@@ -47,6 +54,7 @@ function git(args, options = {}) {
   })
 }
 
+/** 判断候选 HTML 文件是否为合法导出的博客只读阅读版 */
 function isBlogExport(html) {
   if (!html.includes('yun-blog-1')) return false
   try {
@@ -57,6 +65,7 @@ function isBlogExport(html) {
   }
 }
 
+/** 在系统「下载」目录中查找比当前 `site/index.html` 更新的最新博客导出文件（支持 `index (1).html` 等重命名） */
 function findNewestDownload(sinceMs) {
   const downloadsDir = path.join(os.homedir(), 'Downloads')
   if (!fs.existsSync(downloadsDir)) return null
@@ -78,6 +87,7 @@ function findNewestDownload(sinceMs) {
   return null
 }
 
+/** 读取 Git 最新提交中的 `site/index.html` 文章快照，用于对比生成发布变更摘要 */
 function readCommittedSnapshot() {
   try {
     const prevHtml = git(['show', 'HEAD:site/index.html'])
@@ -87,6 +97,7 @@ function readCommittedSnapshot() {
   }
 }
 
+/** 对比新旧两份公开快照，汇总新增、修改、删除的文章标题及个人资料变更标记 */
 function diffSnapshots(prev, next) {
   if (!prev) {
     return {
@@ -116,6 +127,7 @@ function diffSnapshots(prev, next) {
   return { added, updated, removed, profileChanged }
 }
 
+/** 根据文章与资料的变化情况自动生成语义清晰的默认 Git 提交说明 */
 function defaultCommitMessage(diff, total) {
   if (diff.added.length === 1 && !diff.updated.length && !diff.removed.length)
     return '发布文章：《' + diff.added[0] + '》'

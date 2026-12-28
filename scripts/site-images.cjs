@@ -1,14 +1,18 @@
+/**
+ * 公开阅读版插图外置与同步模块（scripts/site-images.cjs）
+ * 本地写作器将插图以 Base64 Data URL 嵌入文章数据；发布到公网前，本模块将其拆分为
+ * `site/images/<sha256前16位>.<ext>` 独立文件，使访客只需按需加载当前阅读文章的插图，并自动清理孤立旧图。
+ */
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 
-// The editor embeds pictures as data URLs. On the public site they become files next to
-// index.html, so readers only download the pictures of the post they open.
 const folder = 'images'
 const dataImage = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+=*)$/
 const fileImage = /^images\/[0-9a-f]{16}\.(?:png|jpg|webp|gif)$/
 const publishedTag = /(<script type="application\/json" id="published">)([\s\S]*?)(<\/script>)/
 
+/** 收集快照中所有已外置为 `images/...` 相对路径的图片文件名集合 */
 function imageFiles(snapshot) {
   const files = new Set()
   for (const post of snapshot.posts)
@@ -17,6 +21,7 @@ function imageFiles(snapshot) {
   return files
 }
 
+/** 将阅读版 HTML 中内嵌的 Base64 插图提取为内容哈希命名的二进制文件映射，并原地回写相对路径（幂等操作） */
 function externalize(html) {
   const match = html.match(publishedTag)
   if (!match) throw Error('找不到阅读版文章数据')
@@ -47,7 +52,7 @@ function externalize(html) {
   }
 }
 
-// Writes new pictures and deletes the ones no published post refers to any more.
+/** 将新提取的图片写入 `site/images/`，删除不再被任何公开文章引用的旧图；若无任何插图则移除空目录 */
 function syncImages(site, files, snapshot) {
   const dir = path.join(site, folder)
   const wanted = imageFiles(snapshot)
@@ -62,6 +67,7 @@ function syncImages(site, files, snapshot) {
   if (!fs.readdirSync(dir).length) fs.rmdirSync(dir)
 }
 
+/** 双向校验 `site/images/` 目录下的物理文件与公开文章引用的插图是否严格一一对应 */
 function verifyImages(site, snapshot) {
   const dir = path.join(site, folder)
   const wanted = imageFiles(snapshot)

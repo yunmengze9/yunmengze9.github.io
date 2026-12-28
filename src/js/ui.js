@@ -1,8 +1,13 @@
+/**
+ * 公共界面与液态玻璃动效模块（ui.js）
+ * 负责首屏分组渐显动画、横/纵自适应液态玻璃导航滑块、鼠标跟随高光与按压回弹、
+ * 通用模态弹窗渲染以及归档/搜索/草稿箱共用的文章列表生成器。
+ */
 import { esc } from './format.js'
 const $ = (id) => document.getElementById(id)
 const modal = $('modal')
 
-// Run once after the route, indicators and player have their final dimensions.
+/** 在路由、滑块与播放器尺寸就绪后执行一次性的视口内首屏分组错峰入场动画 */
 export function revealPage() {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
   const groups = [
@@ -33,6 +38,11 @@ export function revealPage() {
   })
 }
 
+/**
+ * 初始化液态玻璃交互：
+ * 1. 维护主导航（桌面首页纵向 / 文章页及窄屏横向）、栏目筛选与视图切换的滑动高亮胶囊；
+ * 2. 监听指针移动与按下事件，驱动按钮与卡片的局部光泽（--shine-x / --shine-y）及弹性按压反馈。
+ */
 function setupGlass() {
   const motion = matchMedia('(prefers-reduced-motion:no-preference)')
   const nav = document.querySelector('header nav')
@@ -151,6 +161,7 @@ function setupGlass() {
     { passive: true },
   )
 }
+/** 打开通用 `<dialog>` 模态弹窗并注入标题栏与主体内容 */
 function show(title, html) {
   modal.innerHTML =
     '<div class="row"><h2>' +
@@ -160,6 +171,7 @@ function show(title, html) {
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
+/** 生成归档/搜索/草稿箱单行条目的内部结构（栏目小标 + 标题 + 点分日期） */
 const archiveRow = (p) =>
   '<span><small>' +
   esc(p.cat) +
@@ -168,6 +180,7 @@ const archiveRow = (p) =>
   '</span></span><small>' +
   date(p) +
   '</small>'
+/** 渲染文章列表：阅读跳转场景输出原生 `<a>` 链接（支持新标签页打开），草稿编辑场景输出 `<button>` */
 function postList(posts, action = 'readPost') {
   return (
     posts

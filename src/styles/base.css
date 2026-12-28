@@ -1,4 +1,4 @@
-/* Las Vegas night · shared glass, light, and two-column console shell */
+/* 基础全局样式与双栏主控台骨架（base.css）：配色变量、夜景背景、桌面左常驻栏与通用控件 */
 :root {
   color-scheme: dark;
   --ink: #f6f7ff;
@@ -36,6 +36,7 @@ body {
     sans-serif;
   overflow-wrap: anywhere;
 }
+/* 固定全屏拉斯维加斯夜赛模糊底图，滚动时保持视口连续不露底 */
 body::before {
   content: '';
   position: fixed;
@@ -48,6 +49,7 @@ body::before {
   filter: blur(18px) saturate(1.25);
   inset: -32px;
 }
+/* 主容器：桌面端(>960px)为 280px 左侧粘性主控台 + 右侧弹性主舞台双栏网格 */
 main.app-shell {
   width: min(1240px, 94%);
   margin: 0 auto;
@@ -150,7 +152,7 @@ dialog,
   justify-content: space-between;
   gap: 12px;
 }
-/* Persistent left control rail header */
+/* 左侧常驻主控台顶卡：站点标识、简介、纵向主导航与快捷操作按钮 */
 header.glass {
   display: flex;
   flex-direction: column;
@@ -195,6 +197,7 @@ header.glass {
   white-space: pre-line;
   color: #d6e0f8;
 }
+/* 进入文章阅读页时自动折叠左栏简介并将导航转为单行横向胶囊，把左栏空间让给章节目录 */
 body.is-article .rail-bio {
   display: none;
 }
@@ -313,7 +316,7 @@ header nav .active,
   width: 15px;
   height: 15px;
 }
-/* Top reading progress bar */
+/* 文章阅读页视口顶部细条阅读进度条 */
 .read-progress {
   position: fixed;
   top: 0;

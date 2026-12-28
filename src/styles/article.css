@@ -1,4 +1,4 @@
-/* Standalone article reading view */
+/* 独立文章阅读视图与章节目录样式（article.css）：高不透明度护眼阅读纸面、上下篇导航与左栏目录 */
 #postView {
   margin-top: 22px;
 }
@@ -86,7 +86,7 @@
   font-size: 13.5px;
 }
 .article-pager {
-  /* The site header's global nav rule floats every <nav>; this one stays in flow. */
+  /* 显式保持常规文档流，避免被顶栏导航规则干扰，并排展示上一篇与下一篇卡片 */
   position: static;
   left: auto;
   transform: none;
@@ -160,6 +160,7 @@ a.pager-card.glass:focus-visible {
   width: min(100%, 820px);
   margin: 20px auto 6px;
 }
+/* 未知文章 ID（#post-不存在）时的 404 友好空状态 */
 .article-shell.article-missing {
   padding: clamp(44px, 8vw, 82px) clamp(20px, 5vw, 48px);
   text-align: center;
@@ -184,7 +185,7 @@ a.pager-card.glass:focus-visible {
 .article-missing .pill {
   margin-top: 22px;
 }
-/* Desktop chapter list in the sticky rail. */
+/* 桌面端左侧粘性栏中的文章章节目录（#articleToc） */
 .rail-toc.glass {
   padding: 14px 12px;
   border-radius: 22px;

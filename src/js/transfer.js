@@ -1,6 +1,12 @@
+/**
+ * 数据导入与只读阅读版导出模块（transfer.js）
+ * - importOld()：从 JSON 备份文件校验并恢复文章、草稿、插图与个人资料（含防误覆盖保护）
+ * - download()：克隆当前 DOM，彻底剥离写作入口、草稿、运行态类名与临时音频，生成纯净的阅读版 index.html
+ */
 import { data, cats, visible, key, legacy } from './store.js'
 import { save } from './editor.js'
 import { isImageData } from './format.js'
+/** 选择并校验旧博客 `.json` 备份文件，安全迁移分类与图片后写入本地存储 */
 function importOld() {
   const input = document.createElement('input')
   input.type = 'file'
@@ -52,6 +58,7 @@ function importOld() {
   input.click()
 }
 
+/** 导出可公开部署的只读阅读版 `index.html`（自动剔除草稿、编辑器与一切浏览器运行态痕迹） */
 function download() {
   const page = document.documentElement.cloneNode(true)
   page.querySelector('body')?.classList.remove('is-article')
@@ -61,7 +68,7 @@ function download() {
   for (const marker of page.querySelectorAll('.current-dialog')) {
     marker.classList.remove('current-dialog')
   }
-  // The downloaded page always opens on the home view, even when exporting from an article.
+  // 无论是在首页还是某篇文章阅读页点击导出，生成的阅读版初始状态始终回到干净的首页视图
   const articleToc = page.querySelector('#articleToc')
   articleToc?.replaceChildren()
   articleToc?.setAttribute('hidden', '')
@@ -74,6 +81,7 @@ function download() {
   for (const view of page.querySelectorAll('.hero, .panel')) view.removeAttribute('hidden')
   page.querySelector('nav [data-action="home"]')?.classList.add('active')
   page.querySelector('title').textContent = data.name + "'s Blog"
+  // 清空音乐播放器运行期 DOM 与状态类，确保本地试听产生的 blob: 地址绝不泄漏到导出文件中
   const musicPanel = page.querySelector('#musicPanel')
   musicPanel?.replaceChildren()
   musicPanel?.setAttribute('hidden', '')

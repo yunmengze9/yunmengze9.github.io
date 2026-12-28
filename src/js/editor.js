@@ -1,8 +1,14 @@
+/**
+ * 离线写作与资料编辑模块（editor.js）
+ * 仅在本地离线写作版生效，负责文章新建/修改/删除、草稿与发布状态转换、草稿箱列表、
+ * 栏目提纲模板插入、代码块包装、多图批量压缩插入、实时 Markdown 预览及存储容量计量。
+ */
 import { data, cats, templates, persist, quota, usage } from './store.js'
 import { $, modal, show, postList } from './ui.js'
 import { choose, filter, currentPostId, route, home } from './reader.js'
 import { note } from './format.js'
 import { prepareImage, ACCEPTED } from './image.js'
+/** 保存最新全站数据并同步当前路由视图（若当前打开的文章被删或转为草稿，自动安全退回首页） */
 function save(next) {
   try {
     persist(next)
@@ -15,17 +21,18 @@ function save(next) {
   if (id !== null) {
     const post = next.posts.find((p) => p.id === id)
     if (!post || post.draft) {
-      // The open article was converted to a draft or deleted: leave its now-invalid route.
+      // 当前正在阅读的文章已被转为草稿或删除，退出已失效的文章路由回到首页
       home()
       return
     }
-    // The open article is still published: refresh the article view and the home list.
+    // 当前文章仍处于公开状态，刷新首页列表与当前文章阅读视图
     choose('全部')
     route()
     return
   }
   choose('全部')
 }
+/** 打开「编辑资料」弹窗，支持修改站点昵称、首页简介与「关于我」详情 */
 function profile() {
   show(
     '编辑资料',
@@ -44,6 +51,7 @@ function profile() {
     })
   }
 }
+/** 打开「草稿箱」弹窗，列出所有未公开草稿以便继续编辑 */
 function drafts() {
   show(
     '草稿箱',
@@ -53,6 +61,7 @@ function drafts() {
     ) + '<button class="pill" data-action="edit">新建文章</button>',
   )
 }
+/** 打开文章写作/编辑弹窗（传入文章 id 为编辑已有文章，不传为新建文章） */
 function edit(id) {
   const p = data.posts.find((p) => p.id === id)
   const today = new Date()
@@ -74,7 +83,7 @@ function edit(id) {
   $('body').value = p?.body || ''
   $('cat').value = p?.cat || (filter === '全部' ? cats[0] : filter)
   const area = $('body')
-  // Images from every post, so a marker copied from another article still resolves.
+  // 汇总全站所有文章的图片字典，使从另一篇文章复制过来的 `![](img:...)` 标记也能正常解析保留
   const images = Object.create(null)
   for (const post of data.posts) Object.assign(images, post.images)
   Object.assign(images, p?.images)
@@ -88,7 +97,7 @@ function edit(id) {
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end')
     area.focus()
   }
-  // Inserts text as its own paragraph and returns where the text starts.
+  // 将文本作为独立段落插入光标处（自动补齐前后空行），并返回新文本起始下标
   function insertBlock(text) {
     const start = area.selectionStart,
       end = area.selectionEnd,
@@ -99,6 +108,7 @@ function edit(id) {
     area.setRangeText(lead + text + tail, start, end, 'end')
     return start + lead.length
   }
+  // 仅收集当前正文中实际引用到的 `img:<id>` 图片，自动丢弃已被删掉的冗余图片数据
   function collect(body) {
     const used = Object.create(null)
     for (const [, imageId] of body.matchAll(/!\[[^\]]*\]\(img:([\w-]+)\)/g))
@@ -172,7 +182,7 @@ function edit(id) {
         }
       }
       if (!last) return
-      // Put the cursor between the brackets so the caption can be typed right away.
+      // 插图完成后把光标精准停在最后一张图的 `![` 与 `]` 之间，方便直接输入图注说明
       if (!area.hidden && area.value.startsWith(last.marker, last.at)) {
         area.setSelectionRange(last.at + 2, last.at + 2)
         area.focus()

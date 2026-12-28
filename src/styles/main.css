@@ -1,3 +1,4 @@
+/* 样式总入口：按层级依次加载基础骨架 → 组件视图 → 窄屏响应式 → 液态玻璃质感覆盖层 */
 @import './base.css';
 @import './hero.css';
 @import './posts.css';

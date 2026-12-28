@@ -1,10 +1,11 @@
-/* Cold light around the controls, quieter surfaces behind the text. */
+/* iOS 26 液态玻璃质感与环境光效层（voyager.css）：边缘冷光折射、柔和正文底面、纵横自适应滑块与鼠标光泽 */
 :root {
   --frost: linear-gradient(137deg, #ecfaff22, #d3eaff08 48%, #ebddff14);
   --lens:
     radial-gradient(ellipse 100% 65% at 10% 0, #ffffff21, transparent 85%),
     radial-gradient(ellipse 70% 65% at 100% 100%, #b4d9ff17, transparent 80%);
 }
+/* 视口边缘环境冷蓝与紫粉弧形光晕层 */
 body::after {
   content: '';
   position: fixed;
@@ -200,7 +201,7 @@ dialog :is(input, select, textarea, #preview) {
   background-color: #a1baff1f;
 }
 @media (width > 960px) {
-  /* Leave room for the glass edges inside the scrollable rail. */
+  /* 为可滚动左栏四周预留负外边距与内边距，避免卡片边缘高光和阴影被滚动容器裁切 */
   .rail {
     margin: -12px;
     padding: 12px;
@@ -274,7 +275,7 @@ header nav,
 .switch {
   position: relative;
 }
-/* Create the indicator only after its first measurement. */
+/* 液态玻璃选中滑块：仅在 JS 完成首次尺寸测量（加上 .has-selection）后才生成 ::before 伪元素 */
 :is(header nav, .filters, .switch).has-selection::before {
   content: '';
   position: absolute;
@@ -294,6 +295,7 @@ header nav,
     inset 0 -1px 2px #c6ecff61,
     0 3px 9px #06133d52;
 }
+/* 桌面首页主导航为纵向排布时，滑块切换为沿 Y 轴移动的纵向胶囊 */
 header nav.has-selection.is-vertical::before {
   top: 0;
   left: 4px;
@@ -311,6 +313,7 @@ header nav.has-selection.is-vertical::before {
 :where(button, a.archive) {
   position: relative;
 }
+/* 按钮与列表项的鼠标跟随局部高光（坐标由 ui.js 实时写入 --shine-x / --shine-y） */
 :is(button, a.archive):not(.brand)::before {
   content: '';
   position: absolute;

@@ -1,3 +1,8 @@
+/**
+ * 纯 Node 单元测试套件（tests/units.mjs）
+ * 无需启动浏览器，快速验证轻量 Markdown 渲染边界、缩略图提取与代码隔离、
+ * 音乐资源路径安全解析、文章摘要提取以及发布时的插图拆分/去重/孤立清理与目录白名单校验。
+ */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,7 +17,7 @@ const { verifyFiles } = require('../scripts/verify-reader.cjs')
 const png = 'data:image/png;base64,iVBORw0KGgo='
 const count = (html, pattern) => (html.match(pattern) || []).length
 
-// Rendering
+// 1. Markdown 正文与图片安全渲染测试（含缺失图提示、原型链属性防护与危险协议拦截）
 assert.match(note('![丢失](img:nope)'), /<p class="note-missing">图片缺失：丢失<\/p>/)
 assert.match(note('看 ![丢失](img:nope) 这'), /<span class="note-missing">图片缺失：丢失<\/span>/)
 assert.match(note('![](img:constructor)'), /note-missing/, 'prototype keys are not images')
@@ -29,7 +34,7 @@ assert.match(
 for (const bad of ['images/../evil.webp', 'javascript:alert(1)', 'data:image/svg+xml;base64,AA=='])
   assert.match(note('![x](img:k)', { k: bad }), /note-missing/, bad)
 
-// Thumbnail extraction: first valid image, skipping code samples
+// 2. 卡片缩略图提取测试：取首张合法图片，严格跳过围栏代码块与行内代码中的示例语法
 const online = 'images/0123456789abcdef.webp'
 assert.equal(firstImage('没有配图'), null)
 assert.equal(firstImage(''), null)
@@ -84,14 +89,14 @@ assert.deepEqual(firstImage('# 标题 `![代码](img:k)` 与 ![头图](img:k)', 
   src: png,
   alt: '头图',
 })
-// A caption may contain code spans; note() still renders those images.
+// 图注内部允许包含行内反引号代码，与 note() 的渲染行为保持一致
 assert.deepEqual(firstImage('![`代码`](img:k)', { k: png }), { src: png, alt: '`代码`' })
 assert.deepEqual(firstImage('前文 ![`代码`](img:k) 后文', { k: png }), {
   src: png,
   alt: '`代码`',
 })
 
-// Playlist paths resolve against the writer root or the published reader directory
+// 3. 歌单资源路径解析测试：校验写作版（site/music/）与阅读版（music/）前缀及路径穿越拦截
 assert.ok(Array.isArray(tracks) && tracks.length > 0)
 for (const track of tracks) {
   assert.ok(track.title && track.artist)
@@ -120,12 +125,12 @@ assert.equal(resolveMusicAsset('evil.html', true, 'cover'), '')
 assert.equal(resolveMusicAsset('song.exe', true), '')
 assert.equal(resolveMusicAsset(42, true), '')
 
-// Summaries and search text
+// 4. 摘要与全文检索纯文本提取测试
 assert.equal(summary('![图](img:a)\n\n## 第一段 ![小图](img:b) 正文'), '第一段 正文')
 assert.equal(summary('![只有图](img:a)'), '')
 assert.equal(stripImages('看 ![电路图](img:a) 吧', true), '看 电路图 吧')
 
-// Publishing: pictures leave the HTML and become files next to it
+// 5. 发布插图外置测试：Base64 图片拆分为哈希命名文件、相同图片自动复用单文件且支持幂等重复执行
 const html =
   '<p>x</p><script type="application/json" id="published">' +
   JSON.stringify({
@@ -163,7 +168,7 @@ try {
   fs.rmSync(site, { recursive: true, force: true })
 }
 
-// Publishing folder verification allows an optional music/ folder of safe files only
+// 6. 发布目录安全安检测试：`site/music/` 仅允许安全的音频与图片文件，拒绝脚本、HTML 或嵌套子目录
 const publishDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-publish-'))
 try {
   const snapshot = { name: 'a', bio: '', about: '', posts: [] }

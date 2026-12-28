@@ -1,4 +1,4 @@
-/* Writing and reading */
+/* 通用模态弹窗、表单控件与 Markdown 正文元素排版样式（dialog.css） */
 dialog {
   position: fixed;
   inset: 0;
@@ -107,6 +107,7 @@ article {
 .archive span small {
   color: var(--blue);
 }
+/* 归档弹窗专属的自定义下拉筛选框与双列栅格条目排版 */
 .archive-filter {
   position: relative;
   margin-bottom: 10px;
@@ -167,6 +168,7 @@ article {
 .danger:hover {
   color: #ffc8cd;
 }
+/* 轻量 Markdown（.note）渲染元素：段落、小标题、行内代码、代码块、插图与缺失占位提示 */
 article.note {
   white-space: normal;
 }
@@ -247,6 +249,7 @@ p.note-missing {
   display: block;
   text-align: center;
 }
+/* 离线文章编辑器专属工具栏与实时预览区高度约束 */
 #quota.warn {
   color: #ffd58a;
 }

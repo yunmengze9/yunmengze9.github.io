@@ -50,6 +50,7 @@ export const tracks = [
   },
 ]
 
+// 安全校验规则：仅允许单层文件名（禁止路径穿越 ../ 或协议注入）或受控的 blob:/data:image 地址
 const relativeName = /^[^/\\?#"'<>:]+$/
 const audioExtension = /\.(?:mp3|m4a|ogg|wav|flac)$/i
 const imageExtension = /\.(?:jpe?g|png|webp|svg)$/i
@@ -57,7 +58,7 @@ const dataImage = /^data:image\/(?:png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-
 const blobScheme = 'blob'
 const blobUrl = new RegExp('^' + blobScheme + ':[A-Za-z0-9:/.+_-]+$')
 
-// Resolve a playlist filename for both the offline writer and the published reader.
+/** 按当前运行模式（本地写作版 vs 线上阅读版）解析并校验音频或封面资源的最终相对路径 */
 export function resolveMusicAsset(value, reader, kind = 'audio') {
   if (typeof value !== 'string') return ''
   const name = value.trim()

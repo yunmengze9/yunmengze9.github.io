@@ -1,3 +1,9 @@
+/**
+ * 首页浏览与独立文章阅读模块（reader.js）
+ * 负责首页列表/网格渲染、栏目筛选、`#post-<id>` Hash 路由切换、文章阅读时长估算、
+ * 顶部阅读进度条更新、`h3` 章节目录（桌面左栏 + 移动折叠抽屉）生成与滚动定位，
+ * 以及归档、全文搜索、关于弹窗和文章链接复制。
+ */
 import { data, reader, cats, visible } from './store.js'
 import { $, show, postList, date } from './ui.js'
 import { esc, note, stripImages, summary, firstImage } from './format.js'
@@ -14,17 +20,20 @@ let tocHeadings = []
 let readingFrame = 0
 const articleResize = new ResizeObserver(scheduleReadingUpdate)
 let activeSection = ''
+/** 切换首页文章区「卡片网格（false）」与「紧凑列表（true）」视图 */
 function layout(list) {
   $('posts').classList.toggle('list', list)
   $('grid').setAttribute('aria-pressed', String(!list))
   $('listView').setAttribute('aria-pressed', String(list))
 }
+/** 获取或补建顶部阅读进度条内部的填充 `<span>` 元素 */
 function progressBar() {
   if (!readProgress) return null
   return (
     readProgress.querySelector('span') || readProgress.appendChild(document.createElement('span'))
   )
 }
+/** 按去空白后的有效字符数（约 400 字/分钟）估算文章阅读时长，最少显示 1 分钟 */
 function readingMinutes(body) {
   const text = stripImages(body).replace(/^#+ /gm, '').replace(/\s+/g, '')
   return Math.max(1, Math.ceil([...text].length / 400))
@@ -40,6 +49,7 @@ const meta = (p, withReading = false) =>
     ? '<span class="read-time">· 约 ' + readingMinutes(p.body) + ' 分钟阅读</span>'
     : '') +
   '</div>'
+/** 渲染品牌标题、简介、页脚、文章数徽标、栏目筛选条与当前筛选下的文章卡片流 */
 function render() {
   $('brand').textContent = data.name + "'s Blog"
   $('bio').textContent = data.bio
@@ -89,11 +99,12 @@ function choose(c) {
   filter = c
   render()
 }
-// `#post-<id>` is the only article route; any other hash stays on the home page.
+// 仅 `#post-<数字>` 被识别为独立文章路由；其余任意空或未知 Hash 均停留在首页
 function currentPostId() {
   const match = location.hash.match(/^#post-(\d+)$/)
   return match ? Number(match[1]) : null
 }
+/** 生成文章底部的「上一篇 / 下一篇」导航卡片；无对应文章时输出占位节点维持双列对齐 */
 function pagerLink(post, direction, label) {
   return post
     ? '<a class="pager-card glass ' +
@@ -107,6 +118,7 @@ function pagerLink(post, direction, label) {
         '</span></a>'
     : '<span class="pager-card pager-empty" aria-hidden="true"></span>'
 }
+/** 同步桌面左栏与移动端折叠目录中的当前激活章节高亮及 aria-current 状态 */
 function setActiveSection(id) {
   if (!id) return
   activeSection = id
@@ -119,9 +131,11 @@ function setActiveSection(id) {
     else button.removeAttribute('aria-current')
   }
 }
+/** 使用 requestAnimationFrame 节流合并高频滚动与尺寸变化回调 */
 function scheduleReadingUpdate() {
   if (reading && !readingFrame) readingFrame = requestAnimationFrame(updateScrollUI)
 }
+/** 根据当前滚动位置实时刷新顶部阅读进度条宽度，并用二分查找定位当前阅读章节 */
 function updateScrollUI() {
   readingFrame = 0
   if (!reading) return
@@ -130,7 +144,7 @@ function updateScrollUI() {
   const ratio = max <= 0 || atEnd ? 1 : Math.max(0, window.scrollY / max)
   progressBar()?.style.setProperty('width', (ratio * 100).toFixed(1) + '%')
   if (!tocHeadings.length) return
-  // Find the last heading above the reading line. A short final section may never reach it.
+  // 二分查找阅读参考线（视口高度 28% 处）上方的最后一个小节标题；触底时直接高亮最后一节以兼容末尾短章节
   const line = window.innerHeight * 0.28
   let low = 0
   let high = tocHeadings.length
@@ -153,6 +167,7 @@ function sectionButton(heading, index) {
     '</span></button>'
   )
 }
+/** 扫描已渲染文章中的 `h3` 小节，分配锚点 ID 并同步挂载桌面左栏目录与移动端折叠目录 */
 function setupArticleToc() {
   const headings = [...postView.querySelectorAll('.note h3')]
   headings.forEach((heading, index) => {
@@ -179,6 +194,7 @@ function setupArticleToc() {
     )
   tocHeadings = headings
 }
+/** 离开或重绘文章页时清理尺寸观察器、滚动监听、目录节点与进度条状态，防止跨页残留与内存泄漏 */
 function clearArticleChrome() {
   articleResize.disconnect()
   window.removeEventListener('scroll', scheduleReadingUpdate)
@@ -194,6 +210,7 @@ function clearArticleChrome() {
   readProgress?.setAttribute('hidden', '')
   for (const toc of postView.querySelectorAll('.article-toc-mobile')) toc.remove()
 }
+/** 点击目录项时平滑滚动到目标章节（在移动端点击后自动收起折叠目录抽屉） */
 function scrollToSection(button) {
   const target = button && document.getElementById(button.dataset.target || '')
   if (!target || !postView.contains(target)) return
@@ -203,6 +220,7 @@ function scrollToSection(button) {
   target.scrollIntoView({ behavior, block: 'start' })
   setActiveSection(target.id)
 }
+/** Hash 路由总控：切换首页与独立文章视图，并广播 `blog:route` 驱动导航滑块与播放器自适应切换 */
 function route() {
   const id = currentPostId()
   document.body.classList.toggle('is-article', id !== null)
@@ -275,9 +293,9 @@ function route() {
   }
   document.dispatchEvent(new Event('blog:route'))
 }
+/** 返回首页并清空地址栏 Hash（兼容 file:// 本地协议对 pushState 的限制） */
 function home() {
-  // Clearing the hash this way works on http(s) pages; some file:// browsers reject
-  // pushState, so fall back to a plain hash change and let the hashchange handler route.
+  // 在 http(s) 下用 pushState 无刷新抹除 # 号；部分浏览器在 file:// 下拒绝 pushState，自动回退直接清空 hash
   if (location.hash)
     try {
       history.pushState(null, '', location.pathname + location.search)
@@ -320,6 +338,7 @@ function searchPosts() {
   q.focus()
   q.oninput()
 }
+/** 复制当前文章完整链接到剪贴板（优先 Clipboard API，受限环境下回退隐藏 textarea 选区复制） */
 async function copyLink(button) {
   const link = location.href
   let copied = false
@@ -328,7 +347,7 @@ async function copyLink(button) {
       await navigator.clipboard.writeText(link)
       copied = true
     } catch {
-      /* Fall back to the selection-based copy below. */
+      /* 剪贴板权限受限时自动回退到下方的选区复制方案 */
     }
   if (!copied) {
     const area = document.createElement('textarea')

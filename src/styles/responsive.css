@@ -1,4 +1,4 @@
-/* Narrow screens: one column, compact top bar, popup player. */
+/* 窄屏与无障碍自适应规则（responsive.css）：960px 单栏切换、720px/360px 紧凑布局及减弱动画/透明度降级 */
 @media (max-width: 960px) {
   main.app-shell {
     display: grid;
@@ -7,6 +7,7 @@
     width: 94%;
     padding: 14px 0 24px;
   }
+  /* 窄屏下将 .rail 解包为 display: contents，使顶栏与主内容舞台按单列顺序自然叠放 */
   .rail {
     display: contents;
   }
@@ -143,6 +144,7 @@
     gap: 6px;
     font-size: 11.5px;
   }
+  /* 窄屏下音乐播放器转为贴近顶栏下沿弹出的固定浮层 */
   #musicPanel {
     position: fixed;
     --popup-top: min(var(--music-top, 96px), 45dvh);
@@ -166,6 +168,7 @@
   .music-list {
     max-height: 160px;
   }
+  /* 窄屏文章页顶部可折叠章节目录抽屉（替代桌面左栏目录） */
   .article-toc-mobile {
     display: block;
     width: min(100%, 820px);
@@ -295,6 +298,7 @@
     font-size: 12px;
   }
 }
+/* 手机常规屏（<= 720px）：栏目筛选条折入下一行五列网格 */
 @media (max-width: 720px) {
   body::before {
     background-size:
@@ -341,6 +345,7 @@
     padding: 12px 14px;
   }
 }
+/* 超小屏手机（<= 360px）：进一步收紧内边距与按钮字号，杜绝横向溢出 */
 @media (max-width: 360px) {
   header.glass {
     padding: 9px 10px;
@@ -393,6 +398,7 @@
     padding: 6px;
   }
 }
+/* 系统开启「减弱动态效果」时关闭所有过渡、悬停位移与循环动画 */
 @media (prefers-reduced-motion: reduce) {
   button,
   a.post.glass,
@@ -425,6 +431,7 @@
     transition: none;
   }
 }
+/* 系统开启「降低透明度」时用实色深蓝背景替代背景模糊滤镜 */
 @media (prefers-reduced-transparency: reduce) {
   .glass,
   dialog,

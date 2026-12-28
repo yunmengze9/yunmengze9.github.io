@@ -1,4 +1,4 @@
-/* Full-bleed 3:1 artwork with only a light bottom bar. */
+/* 首页主视觉区（hero.css）：按 3:1（2172×724）完整无遮挡展示夜赛插画，底部仅叠加轻量角标条 */
 .hero {
   position: relative;
   isolation: isolate;
@@ -19,6 +19,7 @@
   height: 100%;
   object-fit: cover;
 }
+/* 贴底渐变轻角标栏，承载 iM@S × Gundam × Racing 主题铭牌 */
 .hero-bar {
   position: absolute;
   inset: auto 0 0;
