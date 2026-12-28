@@ -558,6 +558,25 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
     await click('归档')
     const archiveLink = p.locator('#modal .archive').filter({ hasText: 'test5' })
     if ((await archiveLink.evaluate((el) => el.tagName)) !== 'A') throw Error('archive element')
+    for (const width of [320, 1200, 390]) {
+      await p.setViewportSize({ width, height: 850 })
+      const aligned = await archiveLink.evaluate((link) => {
+        const dialog = link.closest('dialog')
+        const box = dialog.getBoundingClientRect()
+        const [category, date] = [...link.querySelectorAll('small')].map((el) =>
+          el.getBoundingClientRect(),
+        )
+        const title = link.querySelector('.archive-title').getBoundingClientRect()
+        return (
+          Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1 &&
+          Math.abs(category.top - date.top) < 2 &&
+          Math.abs(category.left - title.left) < 1 &&
+          title.top >= date.bottom &&
+          dialog.scrollWidth <= dialog.clientWidth
+        )
+      })
+      if (!aligned) throw Error('archive alignment ' + width)
+    }
     const archiveHref = await archiveLink.getAttribute('href')
     await archiveLink.click()
     if (await p.locator('#modal').evaluate((dialog) => dialog.open))
@@ -838,6 +857,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (await music.locator('#musicPick').isVisible())
         throw Error('music picker visible while collapsed')
       await music.click('#musicListToggle')
+      await music.locator('#musicDrawer').waitFor({ state: 'visible' })
       if (!(await music.locator('#musicDrawer').isVisible()))
         throw Error('music drawer does not open')
       if ((await music.locator('#musicListToggle').getAttribute('aria-expanded')) !== 'true')
@@ -876,6 +896,33 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
         throw Error('desktop expand mode')
       if ((await music.locator('#musicFold').getAttribute('aria-expanded')) !== 'true')
         throw Error('desktop expanded')
+      // Reverse the fold before it finishes, with the playlist still open.
+      await fold.evaluate(async (button) => {
+        const panel = button.closest('#musicPanel')
+        const settle = () => Promise.all(panel.getAnimations().map((a) => a.finished))
+        await settle()
+        const height = panel.offsetHeight
+        const radius = () => getComputedStyle(panel).borderRadius
+        const expandedRadius = radius()
+        button.click()
+        await settle()
+        if (radius() !== expandedRadius || panel.offsetHeight >= height)
+          throw Error('compact player geometry')
+        button.click()
+        await settle()
+        button.click()
+        await new Promise(requestAnimationFrame)
+        if (radius() !== expandedRadius) throw Error('player radius changed during fold')
+        button.click()
+        await settle()
+        if (
+          panel.offsetHeight !== height ||
+          panel.scrollHeight > panel.clientHeight + 1 ||
+          button.getAttribute('aria-expanded') !== 'true' ||
+          document.querySelector('#musicDrawer').inert
+        )
+          throw Error('interrupted player fold')
+      })
 
       // 2. Keep the same silent WAV playing throughout navigation and export.
       const chooserPromise = music.waitForEvent('filechooser')
@@ -1062,6 +1109,7 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       )
         throw Error('mobile panel compact')
       await music.keyboard.press('Escape')
+      await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       if (!(await music.locator('#musicPanel').isHidden())) throw Error('music escape close')
       if ((await music.locator('#musicToggle').getAttribute('aria-expanded')) !== 'false')
         throw Error('music escape expanded')
@@ -1076,9 +1124,11 @@ const { readPublished, verifyFiles } = require('../scripts/verify-reader.cjs')
       if (!(await music.locator('#musicPanel').isVisible())) throw Error('music mobile reopen')
       if (await fold.isVisible()) throw Error('duplicate mobile fold button')
       await music.click('#musicPanel .music-close')
+      await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       if (await music.locator('#musicPanel').isVisible()) throw Error('mobile close button')
       await music.click('#musicToggle')
       await music.locator('header.glass').click({ position: { x: 120, y: 5 } })
+      await music.locator('#musicPanel').waitFor({ state: 'hidden' })
       if (!(await music.locator('#musicPanel').isHidden())) throw Error('music outside close')
       if ((await audioState()).paused) throw Error('music paused after outside click')
       // Back on desktop the article player returns to compact automatically.

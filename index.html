@@ -906,6 +906,52 @@ article {
 .archive span small {
   color: var(--blue);
 }
+.archive-filter {
+  position: relative;
+  margin-bottom: 10px;
+}
+#scope {
+  display: block;
+  margin: 0;
+  padding: 0 42px 0 14px;
+  height: 44px;
+  appearance: none;
+  cursor: pointer;
+}
+.archive-filter::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.archive-filter + #results .archive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 15px;
+  border-top: none;
+  border-radius: 16px;
+}
+.archive-filter + #results .archive > span {
+  display: contents;
+}
+.archive-filter + #results .archive br {
+  display: none;
+}
+.archive-filter + #results .archive > small {
+  grid-area: 1 / 2;
+}
+.archive-filter + #results .archive .archive-title {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
 .empty {
   padding: 28px 0;
   color: var(--muted);
@@ -1380,6 +1426,10 @@ a.pager-card.glass:focus-visible {
   display: none;
 }
 @media (width > 960px) {
+  #musicPanel {
+    flex: none;
+    overflow: clip;
+  }
   #musicToggle,
   .music-close {
     display: none;
@@ -1396,10 +1446,6 @@ a.pager-card.glass:focus-visible {
   }
   .music-fold[aria-expanded=true] svg {
     rotate: 180deg;
-  }
-  #musicPanel.is-compact {
-    padding: 16px;
-    border-radius: 20px;
   }
 }
 .music-info {
@@ -1427,7 +1473,10 @@ a.pager-card.glass:focus-visible {
 .music-status {
   margin-top: 2px;
   color: #93d9ff;
-  font: 500 11px/1.5 var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
   overflow-wrap: anywhere;
 }
 .music-status.is-error {
@@ -1618,7 +1667,17 @@ a.pager-card.glass:focus-visible {
   scrollbar-color: #7586b8 transparent;
 }
 .music-drawer {
-  margin-top: 10px;
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.music-drawer[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.music-drawer-content {
+  min-height: 0;
+  overflow: hidden;
 }
 .music-drawer-toggle {
   justify-content: space-between;
@@ -1790,6 +1849,16 @@ a.pager-card.glass:focus-visible {
   height: 34px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  #musicPanel {
+    --window-ease: cubic-bezier(0.32, 0, 0.18, 1);
+    transition: border-color 280ms var(--window-ease), box-shadow 280ms var(--window-ease);
+  }
+  .music-drawer {
+    transition:
+      grid-template-rows 280ms cubic-bezier(0.22, 0.78, 0.24, 1),
+      opacity 180ms ease,
+      visibility 280ms;
+  }
   #musicToggle.is-playing::after {
     animation: music-pulse 2.4s ease-out infinite;
   }
@@ -1798,8 +1867,32 @@ a.pager-card.glass:focus-visible {
   }
 }
 @media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
-  .music-panel:not([hidden]) {
-    animation: music-panel-in 0.24s ease-out;
+  #musicPanel {
+    --popup-duration: 300ms;
+    transition:
+      opacity 200ms ease-out,
+      transform var(--popup-duration) cubic-bezier(0.18, 0.82, 0.24, 1),
+      box-shadow var(--popup-duration) ease,
+      display var(--popup-duration) allow-discrete;
+  }
+  #musicPanel[hidden] {
+    --popup-duration: 190ms;
+    opacity: 0;
+    transform: translateY(-14px);
+    box-shadow: var(--glint);
+    pointer-events: none;
+    transition-timing-function:
+      ease-in,
+      var(--window-ease),
+      ease-in,
+      linear;
+  }
+  @starting-style {
+    #musicPanel:not([hidden]) {
+      opacity: 0;
+      transform: translateY(-14px);
+      box-shadow: var(--glint);
+    }
   }
 }
 @keyframes music-pulse {
@@ -1815,12 +1908,6 @@ a.pager-card.glass:focus-visible {
 @keyframes music-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@keyframes music-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.98);
   }
 }
 
@@ -1889,7 +1976,6 @@ a.pager-card.glass:focus-visible {
   }
   header nav,
   body.is-article header nav {
-    order: 2;
     flex-direction: row;
     width: 100%;
     gap: 2px;
@@ -1904,7 +1990,6 @@ a.pager-card.glass:focus-visible {
     font-size: 13px;
   }
   .rail-bio {
-    order: 3;
     display: -webkit-box;
     margin: 0;
     overflow: hidden;
@@ -2497,6 +2582,15 @@ dialog :is(input, select, textarea, #preview) {
   .rail > .glass {
     --shadow: 0 4px 10px #02091d30;
   }
+  #musicPanel:not(.is-compact) {
+    --shadow: 0 5px 12px #02091d45;
+    border-top-color: #f3fbff88;
+  }
+  #musicPanel.is-list-open:not(.is-compact) {
+    --shadow: 0 6px 14px #02091d59;
+    border-color: #c9e5ff50;
+    border-top-color: #f3fbff99;
+  }
   .hero {
     border-radius: 32px;
   }
@@ -2508,6 +2602,7 @@ dialog :is(input, select, textarea, #preview) {
   }
   #musicPanel {
     background: var(--lens), #101b36e6;
+    --shadow: 0 18px 54px #01051c80;
   }
   header nav button,
   body.is-article header nav button {
@@ -2619,11 +2714,19 @@ header nav.has-selection.is-vertical::before {
   dialog[open] {
     animation: surface-in 0.36s cubic-bezier(0.2, 1.25, 0.38, 1);
   }
+  dialog[open]:has(.archive-filter) {
+    animation: archive-in 0.18s ease-out;
+  }
   .arrow {
     transition: translate 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
   }
   .post:hover .arrow {
     translate: 2px -2px;
+  }
+}
+@keyframes archive-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes surface-in {
@@ -2952,7 +3055,7 @@ header nav.has-selection.is-vertical::before {
     });
   }
   function setupGlass() {
-    const motion = matchMedia("(prefers-reduced-motion:no-preference)");
+    const motion2 = matchMedia("(prefers-reduced-motion:no-preference)");
     const nav = document.querySelector("header nav");
     const groups = [nav, $("filters"), document.querySelector(".switch")];
     const positions = /* @__PURE__ */ new WeakMap();
@@ -2990,7 +3093,7 @@ header nav.has-selection.is-vertical::before {
           continue;
         previous?.animation?.cancel();
         positions.set(group, position);
-        if (animate === true && motion.matches && previous?.vertical === vertical && previous.offset !== position.offset && window.KeyframeEffect && "pseudoElement" in KeyframeEffect.prototype) {
+        if (animate === true && motion2.matches && previous?.vertical === vertical && previous.offset !== position.offset && window.KeyframeEffect && "pseudoElement" in KeyframeEffect.prototype) {
           const start = vertical ? { translate: "0 " + previous.offset + "px", height: previous.size + "px" } : { translate: previous.offset + "px -50%", width: previous.size + "px" };
           position.animation = group.animate(
             [
@@ -3026,7 +3129,7 @@ header nav.has-selection.is-vertical::before {
     const controls = "button:not(:disabled),.post,.archive,.pager-card";
     function shine(e) {
       const el = e.target.closest(controls);
-      if (!el || !motion.matches) return;
+      if (!el || !motion2.matches) return;
       const rect = el.getBoundingClientRect();
       el.style.setProperty("--shine-x", e.clientX - rect.left + "px");
       el.style.setProperty("--shine-y", e.clientY - rect.top + "px");
@@ -3058,7 +3161,7 @@ header nav.has-selection.is-vertical::before {
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
   }
-  var archiveRow = (p) => "<span><small>" + esc(p.cat) + "</small><br>" + esc(p.title) + "</span><small>" + date(p) + "</small>";
+  var archiveRow = (p) => "<span><small>" + esc(p.cat) + '</small><br><span class="archive-title">' + esc(p.title) + "</span></span><small>" + date(p) + "</small>";
   function postList(posts, action = "readPost") {
     return posts.map(
       (p) => action === "readPost" ? '<a class="archive" href="#post-' + p.id + '" data-action="openPost">' + archiveRow(p) + "</a>" : '<button class="archive" data-action="' + action + '" data-id="' + p.id + '">' + archiveRow(p) + "</button>"
@@ -3254,7 +3357,7 @@ header nav.has-selection.is-vertical::before {
   function archive() {
     show(
       "文章归档",
-      '<select id="scope" aria-label="归档栏目">' + ["全部", ...cats].map((c) => "<option>" + c + "</option>").join("") + '</select><div id="results"></div>'
+      '<div class="archive-filter"><select id="scope" aria-label="归档栏目">' + ["全部", ...cats].map((c) => "<option>" + c + "</option>").join("") + '</select></div><div id="results"></div>'
     );
     const scope = $("scope");
     scope.value = filter;
@@ -3763,7 +3866,7 @@ header nav.has-selection.is-vertical::before {
   var ICON_VOLUME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.6a7.5 7.5 0 0 1 0 10.8"/></svg>';
   var ICON_MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
   var FALLBACK_COVER = '<svg class="music-cover-fallback" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#08102c" stroke="#86dcff" stroke-opacity="0.45"/><circle cx="32" cy="32" r="22" fill="none" stroke="#ff9ada" stroke-opacity="0.42" stroke-width="1.3" stroke-dasharray="2.5 5.5"/><circle cx="32" cy="32" r="12.5" fill="#0c163b" stroke="#c3eaff" stroke-opacity="0.55"/><circle cx="32" cy="32" r="3.4" fill="#ff9ada"/><path d="M32 20.5a11.5 11.5 0 0 1 10.8 7.8" fill="none" stroke="#88ddff" stroke-width="2" stroke-linecap="round"/></svg>';
-  var PANEL_HTML = '<div class="music-head"><div class="music-cover" id="musicCover"></div><div class="music-info"><p class="music-title" id="musicTitle">暂未添加曲目</p><p class="music-artist" id="musicArtist"></p><p class="music-status" id="musicStatus" role="status">可点下方选本地音频试听</p></div><button class="music-close" type="button" data-action="closeMusic" aria-label="关闭音乐播放器" title="关闭">' + ICON_CLOSE + '</button><button id="musicFold" class="music-fold" type="button" data-action="toggleMusic" aria-controls="musicPanel" aria-label="收起播放器" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></div><div class="music-progress"><span class="music-time" id="musicCurrent">00:00</span><input class="music-range" type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="播放进度" disabled><span class="music-time" id="musicDuration">00:00</span></div><div class="music-controls"><button class="music-btn" type="button" id="musicPrev" data-action="musicPrev" aria-label="上一首" title="上一首">' + ICON_PREV + '</button><button class="music-btn music-play" type="button" id="musicPlay" data-action="musicPlay" aria-label="播放" title="播放" disabled>' + ICON_PLAY + '</button><button class="music-btn" type="button" id="musicNext" data-action="musicNext" aria-label="下一首" title="下一首">' + ICON_NEXT + '</button><button class="music-btn music-mute" type="button" id="musicMute" data-action="musicMute" aria-label="静音" title="静音" aria-pressed="false" disabled>' + ICON_VOLUME + '</button><input class="music-range music-volume" type="range" id="musicVolume" min="0" max="1" step="0.01" value="0.8" aria-label="音量" disabled></div><button class="music-drawer-toggle" type="button" id="musicListToggle" data-action="musicToggleList" aria-expanded="false" aria-controls="musicDrawer"><span class="music-drawer-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>歌单</span><span class="music-drawer-meta"><span id="musicListCount">0</span> 首<svg class="music-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="music-drawer" id="musicDrawer" hidden><div class="music-picker"><button class="pill music-pick" type="button" id="musicPick" data-action="musicPick">本地试听</button><button class="music-clear" type="button" data-action="musicClear" hidden>清空本地</button></div><div class="music-list" id="musicList" hidden></div></div><input id="musicFile" type="file" accept="audio/*" multiple hidden>';
+  var PANEL_HTML = '<div class="music-head"><div class="music-cover" id="musicCover"></div><div class="music-info"><p class="music-title" id="musicTitle">暂未添加曲目</p><p class="music-artist" id="musicArtist"></p><p class="music-status" id="musicStatus" role="status">可点下方选本地音频试听</p></div><button class="music-close" type="button" data-action="closeMusic" aria-label="关闭音乐播放器" title="关闭">' + ICON_CLOSE + '</button><button id="musicFold" class="music-fold" type="button" data-action="toggleMusic" aria-controls="musicPanel" aria-label="收起播放器" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></div><div class="music-progress"><span class="music-time" id="musicCurrent">00:00</span><input class="music-range" type="range" id="musicSeek" min="0" max="100" step="0.1" value="0" aria-label="播放进度" disabled><span class="music-time" id="musicDuration">00:00</span></div><div class="music-controls"><button class="music-btn" type="button" id="musicPrev" data-action="musicPrev" aria-label="上一首" title="上一首">' + ICON_PREV + '</button><button class="music-btn music-play" type="button" id="musicPlay" data-action="musicPlay" aria-label="播放" title="播放" disabled>' + ICON_PLAY + '</button><button class="music-btn" type="button" id="musicNext" data-action="musicNext" aria-label="下一首" title="下一首">' + ICON_NEXT + '</button><button class="music-btn music-mute" type="button" id="musicMute" data-action="musicMute" aria-label="静音" title="静音" aria-pressed="false" disabled>' + ICON_VOLUME + '</button><input class="music-range music-volume" type="range" id="musicVolume" min="0" max="1" step="0.01" value="0.8" aria-label="音量" disabled></div><button class="music-drawer-toggle" type="button" id="musicListToggle" data-action="musicToggleList" aria-expanded="false" aria-controls="musicDrawer"><span class="music-drawer-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>歌单</span><span class="music-drawer-meta"><span id="musicListCount">0</span> 首<svg class="music-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div class="music-drawer" id="musicDrawer" inert><div class="music-drawer-content"><div class="music-picker"><button class="pill music-pick" type="button" id="musicPick" data-action="musicPick">本地试听</button><button class="music-clear" type="button" data-action="musicClear" hidden>清空本地</button></div><div class="music-list" id="musicList" hidden></div></div></div><input id="musicFile" type="file" accept="audio/*" multiple hidden>';
   var initialized = false;
   var panel2 = null;
   var toggle = null;
@@ -3792,6 +3895,8 @@ header nav.has-selection.is-vertical::before {
   var coverToken = 0;
   var state = { error: false, played: false, playError: "" };
   var mobileQuery = matchMedia("(max-width: 960px)");
+  var motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  var foldAnimations = /* @__PURE__ */ new Set();
   var view = { ready: false, mobile: false, article: false, expanded: true, drawer: false };
   var escapeHtml = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   function formatTime(seconds, roundUp = false) {
@@ -4048,15 +4153,52 @@ header nav.has-selection.is-vertical::before {
   }
   function setDrawer(open) {
     view.drawer = open;
-    if (drawer) drawer.hidden = !open;
+    if (drawer) drawer.inert = !open;
     if (listToggle) listToggle.setAttribute("aria-expanded", String(open));
     if (panel2) panel2.classList.toggle("is-list-open", open);
   }
-  function setExpanded(expanded) {
+  function stopFold() {
+    for (const animation of foldAnimations) animation.cancel();
+    foldAnimations.clear();
+  }
+  function animateFold(expanded) {
+    const parts = [coverBox, titleEl, seekEl, prevBtn, playBtn, nextBtn];
+    const before = parts.map((el) => el.getBoundingClientRect());
+    const start = panel2.getBoundingClientRect();
+    stopFold();
+    panel2.classList.toggle("is-compact", !expanded);
+    const end = panel2.getBoundingClientRect();
+    const after = parts.map((el) => el.getBoundingClientRect());
+    const duration = expanded ? 340 : 280;
+    const easing = getComputedStyle(panel2).getPropertyValue("--window-ease").trim() || "ease";
+    function move(el, from, to) {
+      const animation = el.animate([from, to], {
+        duration,
+        easing
+      });
+      foldAnimations.add(animation);
+      animation.onfinish = () => foldAnimations.delete(animation);
+    }
+    move(panel2, { height: start.height + "px" }, { height: end.height + "px" });
+    parts.forEach((el, i) => {
+      const a = before[i];
+      const b = after[i];
+      if (!a.width || !b.width) return;
+      const x = a.left - start.left - (b.left - end.left) + (el === titleEl ? 0 : (a.width - b.width) / 2);
+      const y = a.top - start.top - (b.top - end.top) + (a.height - b.height) / 2;
+      const scale = el === titleEl ? "1" : a.width / b.width + " " + a.height / b.height;
+      move(el, { translate: x + "px " + y + "px", scale }, { translate: "0 0", scale: "1" });
+    });
+  }
+  function setExpanded(expanded, animate = false) {
     if (!panel2 || !toggle) return;
     view.expanded = expanded;
     panel2.hidden = false;
-    panel2.classList.toggle("is-compact", !expanded);
+    if (animate && motion.matches) animateFold(expanded);
+    else {
+      stopFold();
+      panel2.classList.toggle("is-compact", !expanded);
+    }
     fold.setAttribute("aria-expanded", String(expanded));
     fold.title = expanded ? "收起播放器" : "展开播放器";
     fold.setAttribute("aria-label", fold.title);
@@ -4073,6 +4215,7 @@ header nav.has-selection.is-vertical::before {
     const wasMobile = view.mobile;
     const wasArticle = view.article;
     if (mobile) {
+      stopFold();
       panel2.classList.remove("is-compact");
       if (!wasMobile || !view.ready) closePopup();
       else toggle.setAttribute("aria-expanded", String(!panel2.hidden));
@@ -4080,7 +4223,7 @@ header nav.has-selection.is-vertical::before {
       toggle.setAttribute("aria-expanded", "false");
       if (wasMobile || !view.ready) view.expanded = !article;
       else if (routeChanged && article !== wasArticle) view.expanded = !article;
-      setExpanded(view.expanded);
+      setExpanded(view.expanded, view.ready && !wasMobile && article !== wasArticle);
     }
     view.mobile = mobile;
     view.article = article;
@@ -4173,6 +4316,7 @@ header nav.has-selection.is-vertical::before {
     });
     window.addEventListener("resize", placePanel);
     mobileQuery.addEventListener("change", () => applyLayout());
+    motion.addEventListener("change", stopFold);
     document.addEventListener("blog:route", () => applyLayout(true));
     window.addEventListener("beforeunload", releaseLocalUrls);
     window.addEventListener("pagehide", (event) => {
@@ -4203,7 +4347,7 @@ header nav.has-selection.is-vertical::before {
         closePopup();
       }
     } else {
-      setExpanded(!view.expanded);
+      setExpanded(!view.expanded, true);
     }
   }
   function closeMusic() {

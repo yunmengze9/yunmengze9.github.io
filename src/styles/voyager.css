@@ -210,6 +210,15 @@ dialog :is(input, select, textarea, #preview) {
   .rail > .glass {
     --shadow: 0 4px 10px #02091d30;
   }
+  #musicPanel:not(.is-compact) {
+    --shadow: 0 5px 12px #02091d45;
+    border-top-color: #f3fbff88;
+  }
+  #musicPanel.is-list-open:not(.is-compact) {
+    --shadow: 0 6px 14px #02091d59;
+    border-color: #c9e5ff50;
+    border-top-color: #f3fbff99;
+  }
   .hero {
     border-radius: 32px;
   }
@@ -221,6 +230,7 @@ dialog :is(input, select, textarea, #preview) {
   }
   #musicPanel {
     background: var(--lens), #101b36e6;
+    --shadow: 0 18px 54px #01051c80;
   }
   header nav button,
   body.is-article header nav button {
@@ -327,11 +337,19 @@ header nav.has-selection.is-vertical::before {
   dialog[open] {
     animation: surface-in 0.36s cubic-bezier(0.2, 1.25, 0.38, 1);
   }
+  dialog[open]:has(.archive-filter) {
+    animation: archive-in 0.18s ease-out;
+  }
   .arrow {
     transition: translate 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
   }
   .post:hover .arrow {
     translate: 2px -2px;
+  }
+}
+@keyframes archive-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes surface-in {

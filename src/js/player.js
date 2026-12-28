@@ -61,13 +61,13 @@ const PANEL_HTML =
   '<span class="music-drawer-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>歌单</span>' +
   '<span class="music-drawer-meta"><span id="musicListCount">0</span> 首<svg class="music-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
   '</button>' +
-  '<div class="music-drawer" id="musicDrawer" hidden>' +
+  '<div class="music-drawer" id="musicDrawer" inert><div class="music-drawer-content">' +
   '<div class="music-picker">' +
   '<button class="pill music-pick" type="button" id="musicPick" data-action="musicPick">本地试听</button>' +
   '<button class="music-clear" type="button" data-action="musicClear" hidden>清空本地</button>' +
   '</div>' +
   '<div class="music-list" id="musicList" hidden></div>' +
-  '</div>' +
+  '</div></div>' +
   '<input id="musicFile" type="file" accept="audio/*" multiple hidden>'
 
 let initialized = false
@@ -98,6 +98,8 @@ let current = -1
 let coverToken = 0
 const state = { error: false, played: false, playError: '' }
 const mobileQuery = matchMedia('(max-width: 960px)')
+const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+const foldAnimations = new Set()
 const view = { ready: false, mobile: false, article: false, expanded: true, drawer: false }
 
 const escapeHtml = (value) =>
@@ -403,16 +405,57 @@ function pickLocalFiles() {
 
 function setDrawer(open) {
   view.drawer = open
-  if (drawer) drawer.hidden = !open
+  if (drawer) drawer.inert = !open
   if (listToggle) listToggle.setAttribute('aria-expanded', String(open))
   if (panel) panel.classList.toggle('is-list-open', open)
 }
 
-function setExpanded(expanded) {
+function stopFold() {
+  for (const animation of foldAnimations) animation.cancel()
+  foldAnimations.clear()
+}
+
+// Measure the live positions before cancelling so a second click can reverse mid-flight.
+function animateFold(expanded) {
+  const parts = [coverBox, titleEl, seekEl, prevBtn, playBtn, nextBtn]
+  const before = parts.map((el) => el.getBoundingClientRect())
+  const start = panel.getBoundingClientRect()
+  stopFold()
+  panel.classList.toggle('is-compact', !expanded)
+  const end = panel.getBoundingClientRect()
+  const after = parts.map((el) => el.getBoundingClientRect())
+  const duration = expanded ? 340 : 280
+  const easing = getComputedStyle(panel).getPropertyValue('--window-ease').trim() || 'ease'
+  function move(el, from, to) {
+    const animation = el.animate([from, to], {
+      duration,
+      easing,
+    })
+    foldAnimations.add(animation)
+    animation.onfinish = () => foldAnimations.delete(animation)
+  }
+  move(panel, { height: start.height + 'px' }, { height: end.height + 'px' })
+  parts.forEach((el, i) => {
+    const a = before[i]
+    const b = after[i]
+    if (!a.width || !b.width) return
+    const x =
+      a.left - start.left - (b.left - end.left) + (el === titleEl ? 0 : (a.width - b.width) / 2)
+    const y = a.top - start.top - (b.top - end.top) + (a.height - b.height) / 2
+    const scale = el === titleEl ? '1' : a.width / b.width + ' ' + a.height / b.height
+    move(el, { translate: x + 'px ' + y + 'px', scale }, { translate: '0 0', scale: '1' })
+  })
+}
+
+function setExpanded(expanded, animate = false) {
   if (!panel || !toggle) return
   view.expanded = expanded
   panel.hidden = false
-  panel.classList.toggle('is-compact', !expanded)
+  if (animate && motion.matches) animateFold(expanded)
+  else {
+    stopFold()
+    panel.classList.toggle('is-compact', !expanded)
+  }
   fold.setAttribute('aria-expanded', String(expanded))
   fold.title = expanded ? '收起播放器' : '展开播放器'
   fold.setAttribute('aria-label', fold.title)
@@ -431,6 +474,7 @@ function applyLayout(routeChanged = false) {
   const wasMobile = view.mobile
   const wasArticle = view.article
   if (mobile) {
+    stopFold()
     panel.classList.remove('is-compact')
     if (!wasMobile || !view.ready) closePopup()
     else toggle.setAttribute('aria-expanded', String(!panel.hidden))
@@ -438,7 +482,7 @@ function applyLayout(routeChanged = false) {
     toggle.setAttribute('aria-expanded', 'false')
     if (wasMobile || !view.ready) view.expanded = !article
     else if (routeChanged && article !== wasArticle) view.expanded = !article
-    setExpanded(view.expanded)
+    setExpanded(view.expanded, view.ready && !wasMobile && article !== wasArticle)
   }
   view.mobile = mobile
   view.article = article
@@ -538,6 +582,7 @@ export function setupPlayer() {
   })
   window.addEventListener('resize', placePanel)
   mobileQuery.addEventListener('change', () => applyLayout())
+  motion.addEventListener('change', stopFold)
   document.addEventListener('blog:route', () => applyLayout(true))
   window.addEventListener('beforeunload', releaseLocalUrls)
   window.addEventListener('pagehide', (event) => {
@@ -570,7 +615,7 @@ export function toggleMusic() {
       closePopup()
     }
   } else {
-    setExpanded(!view.expanded)
+    setExpanded(!view.expanded, true)
   }
 }
 

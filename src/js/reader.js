@@ -291,9 +291,9 @@ function home() {
 function archive() {
   show(
     '文章归档',
-    '<select id="scope" aria-label="归档栏目">' +
+    '<div class="archive-filter"><select id="scope" aria-label="归档栏目">' +
       ['全部', ...cats].map((c) => '<option>' + c + '</option>').join('') +
-      '</select><div id="results"></div>',
+      '</select></div><div id="results"></div>',
   )
   const scope = $('scope')
   scope.value = filter

@@ -107,6 +107,52 @@ article {
 .archive span small {
   color: var(--blue);
 }
+.archive-filter {
+  position: relative;
+  margin-bottom: 10px;
+}
+#scope {
+  display: block;
+  margin: 0;
+  padding: 0 42px 0 14px;
+  height: 44px;
+  appearance: none;
+  cursor: pointer;
+}
+.archive-filter::after {
+  content: '';
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.archive-filter + #results .archive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 15px;
+  border-top: none;
+  border-radius: 16px;
+}
+.archive-filter + #results .archive > span {
+  display: contents;
+}
+.archive-filter + #results .archive br {
+  display: none;
+}
+.archive-filter + #results .archive > small {
+  grid-area: 1 / 2;
+}
+.archive-filter + #results .archive .archive-title {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
 .empty {
   padding: 28px 0;
   color: var(--muted);

@@ -163,9 +163,9 @@ function show(title, html) {
 const archiveRow = (p) =>
   '<span><small>' +
   esc(p.cat) +
-  '</small><br>' +
+  '</small><br><span class="archive-title">' +
   esc(p.title) +
-  '</span><small>' +
+  '</span></span><small>' +
   date(p) +
   '</small>'
 function postList(posts, action = 'readPost') {
