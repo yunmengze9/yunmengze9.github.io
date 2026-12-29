@@ -55,6 +55,12 @@ async function test() {
       await page.waitForURL(root + 'posts/ai-lab/')
       await page.locator('article.note').waitFor()
       assert.equal(await page.locator('h1').innerText(), 'A & B')
+      if (javaScriptEnabled) {
+        const line = await page
+          .locator('.article-bar a.pill')
+          .evaluate((el) => getComputedStyle(el).textDecorationLine)
+        assert.equal(line, 'none')
+      }
       assert.match(await page.locator('article.note').innerText(), /Hello <script>你好/)
       await page.locator('a.pager-card').click()
       await page.waitForURL(root + 'posts/3/')

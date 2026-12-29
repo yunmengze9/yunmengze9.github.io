@@ -294,12 +294,24 @@ header nav .active,
   padding: 7px 14px;
 }
 .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   background: var(--control);
   border: 1px solid #cfdeff45;
   color: #eff5ff;
   box-shadow: var(--glint);
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
 }
 .pill:hover {
+  color: white;
   background-color: #8cbfff25;
   border-color: #a6e5ff8c;
 }

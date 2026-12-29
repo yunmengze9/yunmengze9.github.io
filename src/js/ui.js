@@ -246,7 +246,7 @@ function setupGlass() {
   window.addEventListener('resize', sync)
   matchMedia('(max-width: 960px)').addEventListener('change', sync)
   document.addEventListener('blog:route', sync)
-  const controls = 'button:not(:disabled),.post,.archive,.pager-card'
+  const controls = 'button:not(:disabled),a.pill,.post,.archive,.pager-card'
   function shine(e) {
     const el = e.target.closest(controls)
     if (!el || !motion.matches) return

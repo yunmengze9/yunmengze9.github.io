@@ -316,11 +316,11 @@ header nav.has-selection.is-vertical::before {
   border-color: transparent;
   box-shadow: none;
 }
-:where(button, a.archive) {
+:where(button, a.pill, a.archive) {
   position: relative;
 }
 /* 按钮与列表项的鼠标跟随局部高光（坐标由 ui.js 实时写入 --shine-x / --shine-y） */
-:is(button, a.archive):not(.brand)::before {
+:is(button, a.pill, a.archive):not(.brand)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -337,10 +337,10 @@ header nav.has-selection.is-vertical::before {
   .music-fold svg {
     transition: rotate 0.28s cubic-bezier(0.22, 1.12, 0.36, 1);
   }
-  :is(button, a.archive):not(.brand)::before {
+  :is(button, a.pill, a.archive):not(.brand)::before {
     transition: opacity 0.3s;
   }
-  :is(button, a.archive):not(.brand):is(:hover, :active)::before {
+  :is(button, a.pill, a.archive):not(.brand):is(:hover, :active)::before {
     opacity: 1;
   }
   dialog[open] {

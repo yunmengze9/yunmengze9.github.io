@@ -347,12 +347,24 @@ header nav .active,
   padding: 7px 14px;
 }
 .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   background: var(--control);
   border: 1px solid #cfdeff45;
   color: #eff5ff;
   box-shadow: var(--glint);
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
 }
 .pill:hover {
+  color: white;
   background-color: #8cbfff25;
   border-color: #a6e5ff8c;
 }
@@ -2531,6 +2543,7 @@ a.pager-card.glass:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   button,
+  .pill,
   a.post.glass,
   a.archive,
   a.pager-card.glass {
@@ -2914,10 +2927,10 @@ header nav.has-selection.is-vertical::before {
   border-color: transparent;
   box-shadow: none;
 }
-:where(button, a.archive) {
+:where(button, a.pill, a.archive) {
   position: relative;
 }
-:is(button, a.archive):not(.brand)::before {
+:is(button, a.pill, a.archive):not(.brand)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -2934,10 +2947,10 @@ header nav.has-selection.is-vertical::before {
   .music-fold svg {
     transition: rotate 0.28s cubic-bezier(0.22, 1.12, 0.36, 1);
   }
-  :is(button, a.archive):not(.brand)::before {
+  :is(button, a.pill, a.archive):not(.brand)::before {
     transition: opacity 0.3s;
   }
-  :is(button, a.archive):not(.brand):is(:hover, :active)::before {
+  :is(button, a.pill, a.archive):not(.brand):is(:hover, :active)::before {
     opacity: 1;
   }
   dialog[open] {
@@ -4252,7 +4265,7 @@ header nav.has-selection.is-vertical::before {
     window.addEventListener("resize", sync);
     matchMedia("(max-width: 960px)").addEventListener("change", sync);
     document.addEventListener("blog:route", sync);
-    const controls = "button:not(:disabled),.post,.archive,.pager-card";
+    const controls = "button:not(:disabled),a.pill,.post,.archive,.pager-card";
     function shine(e) {
       const el = e.target.closest(controls);
       if (!el || !motion2.matches) return;

@@ -407,6 +407,7 @@
 /* 系统开启「减弱动态效果」时关闭所有过渡、悬停位移与循环动画 */
 @media (prefers-reduced-motion: reduce) {
   button,
+  .pill,
   a.post.glass,
   a.archive,
   a.pager-card.glass {
