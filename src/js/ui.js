@@ -3,6 +3,7 @@
  * 负责首屏分组渐显动画、横/纵自适应液态玻璃导航滑块、鼠标跟随高光与按压回弹、
  * 通用模态弹窗渲染以及归档/搜索/草稿箱共用的文章列表生成器。
  */
+import { date, postHref } from './pages.js'
 import { esc } from './format.js'
 const $ = (id) => document.getElementById(id)
 const modal = $('modal')
@@ -295,13 +296,13 @@ const archiveRow = (p) =>
   date(p) +
   '</small>'
 /** 渲染文章列表：阅读跳转场景输出原生 `<a>` 链接（支持新标签页打开），草稿编辑场景输出 `<button>` */
-function postList(posts, action = 'readPost') {
+function postList(posts, action = 'readPost', online = false) {
   return (
     posts
       .map((p) =>
         action === 'readPost'
-          ? '<a class="archive" href="#post-' +
-            p.id +
+          ? '<a class="archive" href="' +
+            postHref(p, online) +
             '" data-action="openPost">' +
             archiveRow(p) +
             '</a>'
@@ -316,6 +317,5 @@ function postList(posts, action = 'readPost') {
       .join('') || '<p class="empty">没有找到文章</p>'
   )
 }
-const date = (p) => p.date.replaceAll('-', '.')
 
 export { $, modal, setupGlass, show, postList, date }

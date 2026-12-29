@@ -1,3 +1,4 @@
+import { validSlug } from './pages.js'
 /**
  * 数据导入与只读阅读版导出模块（transfer.js）
  * - importOld()：从 JSON 备份文件校验并恢复文章、草稿、插图与个人资料（含防误覆盖保护）
@@ -18,10 +19,11 @@ function importOld() {
       if (![name, bio, about].every((v) => typeof v === 'string') || !Array.isArray(posts))
         throw Error()
       const ids = new Set()
-      const clean = posts.map(({ id, title, body, date, cat, draft, images }) => {
+      const clean = posts.map(({ id, slug, title, body, date, cat, draft, images }) => {
         if (
           !Number.isSafeInteger(id) ||
           ids.has(id) ||
+          (slug !== undefined && !validSlug(slug)) ||
           ![title, body, date, cat].every((v) => typeof v === 'string') ||
           !/^\d{4}-\d\d-\d\d$/.test(date)
         )
@@ -39,6 +41,7 @@ function importOld() {
         }
         return {
           id,
+          ...(slug ? { slug } : {}),
           title,
           body,
           date,

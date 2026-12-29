@@ -1,3 +1,4 @@
+import { validSlug, slugOf } from './pages.js'
 /**
  * 离线写作与资料编辑模块（editor.js）
  * 仅在本地离线写作版生效，负责文章新建/修改/删除、草稿与发布状态转换、草稿箱列表、
@@ -112,7 +113,8 @@ function openEditor(p) {
       <input aria-label="日期" type="date" required id="date">
     </div>
     <div class="tools">
-      <button type="button" id="outline">插入栏目模板</button>
+      <button type="button" id="permalink">永久链接</button>
+        <button type="button" id="outline">插入栏目模板</button>
       <button type="button" id="bold" title="Ctrl / ⌘ + B">加粗</button>
       <button type="button" id="snippet">代码块</button>
       <button type="button" id="image">插入图片</button>
@@ -131,6 +133,18 @@ function openEditor(p) {
     </div>
   </form>`
   document.body.append(page)
+  let slug = p?.slug || ''
+  $('permalink').onclick = () => {
+    const value = prompt('文章网址 /posts/…/，留空使用文章 ID。修改后原路径将失效。', slug)
+    if (value === null) return
+    const next = value.trim()
+    if (next && !validSlug(next))
+      return alert('请使用小写英文、数字和单个连字符，最多 80 个字符，避开系统保留名。')
+    if (rest.some((post) => slugOf(post) === (next || String(id))))
+      return alert('这个永久链接已被使用')
+    slug = next
+    changed()
+  }
   $('title').value = p?.title || ''
   $('body').value = p?.body || ''
   $('cat').value = p?.cat || (filter === '全部' ? cats[0] : filter)
@@ -169,6 +183,7 @@ function openEditor(p) {
     const used = collect(body)
     return {
       id: id ?? Date.now(),
+      ...(slug ? { slug } : {}),
       title: $('title').value.trim(),
       body,
       date: $('date').value,
@@ -321,6 +336,7 @@ function openEditor(p) {
     e.preventDefault()
     if (busy) return alert('请等待插图处理完成。')
     const post = build(e.submitter?.value === 'draft')
+    if (rest.some((other) => slugOf(other) === slugOf(post))) return alert('这个永久链接已被使用')
     if (!post.title || !post.body) return alert('请填写标题和正文')
     save({ ...data, posts: [post, ...rest] })
   }
@@ -365,6 +381,7 @@ function openEditor(p) {
       recover.onclick = () => {
         if (dirty || busy) return
         Object.assign(images, last.images)
+        slug = last.slug || ''
         for (const field of ['title', 'body', 'cat', 'date']) $(field).value = last[field]
         recover.hidden = true
         layout()

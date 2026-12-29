@@ -31,7 +31,7 @@ const mimeTypes = {
 const server = http.createServer((req, res) => {
   const cleanUrl = (req.url || '/').split('?')[0]
   const rel = decodeURIComponent(cleanUrl === '/' ? '/index.html' : cleanUrl)
-  const full = path.resolve(root, '.' + rel)
+  const full = path.resolve(root, '.' + rel + (rel.endsWith('/') ? 'index.html' : ''))
   if (!full.startsWith(root + path.sep) && full !== root) {
     res.writeHead(403)
     return res.end('Forbidden')

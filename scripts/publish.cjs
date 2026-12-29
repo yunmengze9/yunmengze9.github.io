@@ -170,8 +170,9 @@ function loadFromDataDir(dir) {
   const publicPosts = raw.posts
     .filter((p) => !p.draft)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-    .map(({ id, title, body, date, cat, images }) => ({
+    .map(({ id, slug, title, body, date, cat, images }) => ({
       id,
+      ...(slug ? { slug } : {}),
       title,
       body,
       date,
@@ -234,13 +235,19 @@ async function main() {
     sourceLabel = sourceFile
   }
 
+  const { homePage, writePages } = require('./generate-site.cjs')
+  targetHtml = homePage(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), next)
+  hero = {
+    file: 'hero.webp',
+    bytes: fs.readFileSync(path.join(root, 'src/assets/voyager-v2.webp')),
+  }
   const currentHtml = fs.existsSync(siteFile) ? fs.readFileSync(siteFile, 'utf8') : ''
   const newImages = [...files.keys()].filter((file) => !fs.existsSync(path.join(siteDir, file)))
   if (opts.dryRun) {
     if (sourceLabel) console.log('[预演] 将从以下来源导入到 site/index.html：', sourceLabel)
   } else {
     fs.mkdirSync(siteDir, { recursive: true })
-    fs.writeFileSync(siteFile, targetHtml, 'utf8')
+    writePages(siteDir, targetHtml, next)
     syncImages(siteDir, files, next, hero)
     if (sourceLabel) console.log('已导入发布源：', sourceLabel)
   }
@@ -279,6 +286,18 @@ async function main() {
   if (diff.profileChanged) console.log('  * 个人资料有更新')
   console.log('提交说明：' + message + '\n')
 
+  // 首次升级时，远端旧版校验器尚不认识 posts/。列明它运行所需的文件。
+  const paths = ['site']
+  if (!git(['show', 'HEAD:scripts/verify-reader.cjs']).includes('verifyPages(')) {
+    paths.push(
+      'scripts/verify-reader.cjs',
+      'scripts/generate-site.cjs',
+      'src/js/pages.js',
+      'src/js/package.json',
+    )
+    console.log('首次静态发布将同时提交以下校验依赖：', paths.slice(1).join('、'))
+  }
+
   if (opts.dryRun) {
     console.log('[预演完成] 未执行提交和推送。')
     return
@@ -292,9 +311,9 @@ async function main() {
     }
   }
 
-  // 5. 仅提交并推送 site/（index.html 与插图，避免误提交未改完的源码）
-  git(['add', '-A', '--', 'site'])
-  git(['commit', '-m', message], { inherit: true })
+  // 限定提交路径，避免夹带暂存区内的其他改动。
+  git(['add', '-A', '--', ...paths])
+  git(['commit', '--only', '-m', message, '--', ...paths], { inherit: true })
   console.log('\n正在推送到 GitHub...')
   git(['push'], { inherit: true })
   console.log('\n发布成功！等待约 1 分钟后刷新访问：' + siteUrl)

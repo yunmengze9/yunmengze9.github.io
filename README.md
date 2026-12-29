@@ -12,7 +12,7 @@
 
 ## 本地开发
 
-需要 Node.js 22 或更新的 LTS 版本。
+需要 Node.js 22.13 或更新的 LTS 版本。
 
 ```bash
 npm ci
@@ -21,8 +21,16 @@ npm ci
 | 命令 | 说明 |
 | --- | --- |
 | `npm run build` | 把 `src/` 源码和素材打包成本地离线写作版 `index.html` |
-| `npm run build:reader` | 同步更新写作版和阅读版（自动保留 `site/` 里已发布的文章，并输出 `site/hero.webp`） |
+| `npm run build:reader` | 同步更新写作版和阅读版（自动保留 `site/` 里已发布的文章，并生成静态首页和独立文章页） |
 | `npm run dev` | 启动本地写作服务（浏览器在 `file://` 下限制本地目录直写时用这个打开） |
 | `npm run verify` | 校验 `site/` 发布目录、主视觉、图片引用和只读页完整性 |
 | `npm test` | 构建写作版、校验阅读版，并跑一遍单元测试和 Playwright 浏览器测试 |
 | `npm run deploy` | 从最新导出页或本地 `blog-data/` 生成 `site/`、拆分插图并提交推送 |
+
+## 文章永久链接与静态预览
+
+编辑文章时点「永久链接」可填写小写字母、数字和连字符组成的短名称。留空时使用文章 ID。改标题不影响网址，修改短名称会移除旧路径。已公开文章的旧链接 `#post-编号` 在启用 JavaScript 时会自动切换到新路径。
+
+- 运行 `npm run build:reader` 可从现有公开快照重建首页和 `site/posts/<短名称或编号>/index.html`。请勿手改生成的文章目录。
+- 运行 `npm run dev` 后访问 [本地阅读版](http://127.0.0.1:4173/site/) 可测试独立网址。直接双击根目录写作版仍使用原来的单文件路由。
+- 运行 `npm run deploy -- --dry-run` 可检查发布来源与文章变更。首次升级会列出需要和站点一起提交的校验依赖，后续常规发布只提交 `site/`。

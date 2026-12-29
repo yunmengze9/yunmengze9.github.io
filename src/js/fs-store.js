@@ -125,6 +125,7 @@ async function readFolderData(dirHandle) {
     }
     posts.push({
       id: post.id,
+      ...(post.slug ? { slug: post.slug } : {}),
       title: post.title,
       body: post.body,
       date: post.date,
@@ -151,6 +152,7 @@ async function writeFolderData(dirHandle, snapshot, blobs) {
   const diskPosts = snapshot.posts.map((post) => {
     const out = {
       id: post.id,
+      ...(post.slug ? { slug: post.slug } : {}),
       title: post.title,
       body: post.body,
       date: post.date,

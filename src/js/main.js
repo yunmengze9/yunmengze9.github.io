@@ -1,6 +1,6 @@
 /**
  * 前端应用总入口（main.js）
- * 统一挂载基于 data-action 的全局点击事件委托、初始化首屏渲染与 Hash 路由、
+ * 统一挂载基于 data-action 的全局点击事件委托、初始化首屏渲染与阅读路由、
  * 激活液态玻璃滑块/高光交互、初始化双模式音乐播放器并触发首屏入场动画。
  */
 import {
@@ -13,6 +13,7 @@ import {
 } from './store.js'
 import { modal, setupGlass, revealPage } from './ui.js'
 import {
+  online,
   layout,
   render,
   choose,
@@ -115,6 +116,18 @@ if (!reader)
       }, '已解除本地目录绑定。'),
   })
 document.addEventListener('click', (event) => {
+  if (online && !event.defaultPrevented && event.button === 0) {
+    const link = event.target.closest('a.post, a.pager-card, a.archive, a[data-action="home"]')
+    if (link) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target) return
+      event.preventDefault()
+      if (modal.open) modal.close()
+      if (link.dataset.action === 'home') return home()
+      if (location.href !== link.href) history.pushState(null, '', link.href)
+      navigate()
+      return
+    }
+  }
   const target = event.target.closest('button[data-action], a[data-action]')
   if (!target || !Object.hasOwn(actions, target.dataset.action)) return
   // 按住 Ctrl/Cmd/Shift/Alt 点击链接时放行浏览器原生的「新标签页打开」行为
@@ -128,7 +141,12 @@ function navigate() {
   if (reader || !writingRoute()) route()
 }
 navigate()
-window.addEventListener('hashchange', navigate)
+if (online)
+  window.addEventListener('popstate', () => {
+    if (modal.open) modal.close()
+    navigate()
+  })
+else window.addEventListener('hashchange', navigate)
 setupGlass()
 setupPlayer()
 revealPage()

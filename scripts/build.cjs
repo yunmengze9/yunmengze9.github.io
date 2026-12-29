@@ -57,15 +57,10 @@ if (process.argv.includes('--reader')) {
   const siteDir = path.join(root, 'site')
   const file = path.join(siteDir, 'index.html')
   const published = readPublished(fs.readFileSync(file, 'utf8'))
-  const reader = editor
-    .replace(/\s*<button\s+id="write"[\s\S]*?<\/button>/, '')
-    .replace(/(<img\b[^>]*\bclass="art"[^>]*\bsrc=")[^"]+(")/, '$1' + heroFile + '$2')
-    .replace(
-      /(<script type="application\/json" id="published">)\s*null\s*<\/script>/,
-      (_, tag) => tag + JSON.stringify(published).replaceAll('<', '\\u003c') + '</script>',
-    )
+  const { homePage, writePages } = require('./generate-site.cjs')
+  const reader = homePage(editor, published)
   require('node:assert/strict').deepEqual(readPublished(reader), published)
   fs.writeFileSync(path.join(siteDir, heroFile), heroBytes)
-  fs.writeFileSync(file, reader)
+  writePages(siteDir, reader, published)
   console.log('阅读版已更新，保留已发布文章', published.posts.length)
 }

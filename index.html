@@ -3106,7 +3106,7 @@ header nav.has-selection.is-vertical::before {
           </div>
           <div id="posts"></div>
         </section>
-        <!-- 独立文章阅读视图（路由 #post-<id> 激活时显示，同时隐藏首页 Hero 与列表） -->
+        <!-- 独立文章阅读视图（激活文章路由时显示，同时隐藏首页 Hero 与列表） -->
         <section id="postView" hidden></section>
       </div>
     </main>
@@ -3120,14 +3120,6 @@ header nav.has-selection.is-vertical::before {
     </script>
     <script>
       (() => {
-  // src/js/defaults.js
-  var initial = {
-    name: "Yun",
-    bio: "理工科学生，正在探索嵌入式与 AI。\n记录项目、学习笔记和校园生活。",
-    about: "这里是我的数字实验记录本。我想把课堂上学到的原理放到开发板上试一试，记下遇到的问题、试过的办法和还没想明白的地方。\n\n在「学习笔记」里整理推导和例题，在「项目开发」里记录制作过程。「日常生活」留给校园见闻，「兴趣分享」聊聊偶像大师、高达和赛车。",
-    posts: []
-  };
-
   // src/js/format.js
   var esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   var dataImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
@@ -3234,6 +3226,55 @@ header nav.has-selection.is-vertical::before {
     return null;
   }
 
+  // src/js/pages.js
+  var templates = {
+    学习笔记: ["要解决的问题", "核心概念", "推导与例题", "易错点", "自测"],
+    项目开发: ["项目目标", "材料与工具", "实现过程", "遇到的问题", "成品与复盘"],
+    日常生活: ["当时的场景", "一个细节", "现在的想法"],
+    兴趣分享: ["这次想分享什么", "最吸引我的地方", "推荐理由"]
+  };
+  var cats = Object.keys(templates);
+  function slugOf(p) {
+    return p.slug || String(p.id);
+  }
+  function validSlug(value) {
+    return typeof value === "string" && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && !/^(con|prn|aux|nul|com\d|lpt\d)$/.test(value);
+  }
+  function postHref(post, online2) {
+    if (online2) return "posts/" + slugOf(post) + "/";
+    return "#post-" + post.id;
+  }
+  var date = (p) => esc(p.date.replaceAll("-", "."));
+  function readingMinutes(body) {
+    const text = stripImages(body).replace(/^#+ /gm, "").replace(/\s+/g, "");
+    return Math.max(1, Math.ceil([...text].length / 400));
+  }
+  var meta = (p, withReading = false) => '<div class="meta"><span class="tag" data-category="' + cats.indexOf(p.cat) + '">' + esc(p.cat) + "</span>" + date(p) + (withReading ? '<span class="read-time">· 约 ' + readingMinutes(p.body) + " 分钟阅读</span>" : "") + "</div>";
+  function cards(posts, filter2, online2) {
+    return posts.filter((p) => filter2 === "全部" || p.cat === filter2).map((p) => {
+      const thumb = firstImage(p.body, p.images);
+      return '<a class="post glass' + (thumb ? " has-thumb" : "") + '" href="' + postHref(p, online2) + '">' + (thumb ? '<div class="post-thumb"><img src="' + thumb.src + '" alt="" loading="lazy" decoding="async"></div>' : "") + "<div>" + meta(p) + "<h3>" + esc(p.title) + '</h3><p class="summary">' + esc(summary(p.body)) + '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a>';
+    }).join("") || '<p class="empty">这里还没有文章</p>';
+  }
+  function pagerLink(post, direction, label, online2) {
+    return post ? '<a class="pager-card glass ' + direction + '" href="' + postHref(post, online2) + '"><small>' + label + "</small><span>" + esc(post.title) + "</span></a>" : '<span class="pager-card pager-empty" aria-hidden="true"></span>';
+  }
+  function articleHtml(posts, index, reader2, online2) {
+    const p = posts[index];
+    const back = (label) => online2 ? '<a class="pill" href="./" data-action="home">' + label + "</a>" : '<button class="pill" data-action="home">' + label + "</button>";
+    const prev = posts[index - 1];
+    const next = posts[index + 1];
+    return '<div class="article-bar">' + back("← 返回首页") + '<div class="article-actions"><button class="pill" data-action="copyLink">复制链接</button>' + (reader2 ? "" : '<button class="pill" data-action="edit" data-id="' + p.id + '">编辑文章</button>') + '</div></div><div class="article-shell glass"><div class="article-head">' + meta(p, true) + "<h1>" + esc(p.title) + "</h1></div>" + note(p.body, p.images) + '</div><nav class="article-pager' + (prev || next ? "" : " article-pager-empty") + '" aria-label="文章导航">' + pagerLink(prev, "prev", "← 上一篇", online2) + pagerLink(next, "next", "下一篇 →", online2) + '</nav><div class="article-foot">' + back("返回首页") + "</div>";
+  }
+
+  // src/js/defaults.js
+  var initial = {
+    name: "Yun",
+    bio: "理工科学生，正在探索嵌入式与 AI。\n记录项目、学习笔记和校园生活。",
+    about: "这里是我的数字实验记录本。我想把课堂上学到的原理放到开发板上试一试，记下遇到的问题、试过的办法和还没想明白的地方。\n\n在「学习笔记」里整理推导和例题，在「项目开发」里记录制作过程。「日常生活」留给校园见闻，「兴趣分享」聊聊偶像大师、高达和赛车。",
+    posts: []
+  };
+
   // src/js/fs-store.js
   var DATA_SUBDIR = "blog-data";
   var MANIFEST = "blog.json";
@@ -3336,6 +3377,7 @@ header nav.has-selection.is-vertical::before {
       }
       posts.push({
         id: post.id,
+        ...post.slug ? { slug: post.slug } : {},
         title: post.title,
         body: post.body,
         date: post.date,
@@ -3360,6 +3402,7 @@ header nav.has-selection.is-vertical::before {
     const diskPosts = snapshot.posts.map((post) => {
       const out = {
         id: post.id,
+        ...post.slug ? { slug: post.slug } : {},
         title: post.title,
         body: post.body,
         date: post.date,
@@ -3435,13 +3478,6 @@ header nav.has-selection.is-vertical::before {
     "image/webp": "webp",
     "image/gif": "gif"
   };
-  var templates = {
-    学习笔记: ["要解决的问题", "核心概念", "推导与例题", "易错点", "自测"],
-    项目开发: ["项目目标", "材料与工具", "实现过程", "遇到的问题", "成品与复盘"],
-    日常生活: ["当时的场景", "一个细节", "现在的想法"],
-    兴趣分享: ["这次想分享什么", "最吸引我的地方", "推荐理由"]
-  };
-  var cats = Object.keys(templates);
   var legacy = {
     嵌入式开发: "项目开发",
     项目实战: "项目开发",
@@ -3461,8 +3497,9 @@ header nav.has-selection.is-vertical::before {
       name: src.name,
       bio: src.bio,
       about: src.about,
-      posts: src.posts.map(({ id, title, body, date: date2, cat, draft, images }) => ({
+      posts: src.posts.map(({ id, slug, title, body, date: date2, cat, draft, images }) => ({
         id,
+        ...slug ? { slug } : {},
         title,
         body,
         date: date2,
@@ -3510,6 +3547,7 @@ header nav.has-selection.is-vertical::before {
       posts: blog.posts.map((p) => [
         p.id,
         p.title,
+        p.slug,
         p.date,
         p.cat,
         !!p.draft,
@@ -3653,6 +3691,7 @@ header nav.has-selection.is-vertical::before {
       }
       posts.push({
         id: post.id,
+        ...post.slug ? { slug: post.slug } : {},
         title: post.title,
         body: post.body,
         date: post.date,
@@ -3700,6 +3739,7 @@ header nav.has-selection.is-vertical::before {
         }
         return {
           id: post.id,
+          ...post.slug ? { slug: post.slug } : {},
           title: post.title,
           body: post.body,
           date: post.date,
@@ -3763,8 +3803,9 @@ header nav.has-selection.is-vertical::before {
         name: blog.name,
         bio: blog.bio,
         about: blog.about,
-        posts: blog.posts.map(({ id, title, body, date: date2, cat, draft }) => ({
+        posts: blog.posts.map(({ id, slug, title, body, date: date2, cat, draft }) => ({
           id,
+          ...slug ? { slug } : {},
           title,
           body,
           date: date2,
@@ -3869,7 +3910,7 @@ header nav.has-selection.is-vertical::before {
       name: next.name,
       bio: next.bio,
       about: next.about,
-      posts: next.posts.map(({ id, title, body, date: date2, cat, draft, images }) => {
+      posts: next.posts.map(({ id, slug, title, body, date: date2, cat, draft, images }) => {
         if (images) {
           for (const value of Object.values(images)) {
             if (typeof value !== "string" || seen.has(value)) continue;
@@ -3882,7 +3923,7 @@ header nav.has-selection.is-vertical::before {
             }
           }
         }
-        return { id, title, body, date: date2, cat, draft };
+        return { id, slug, title, body, date: date2, cat, draft };
       })
     };
     bytes += new TextEncoder().encode(JSON.stringify(textClone)).length;
@@ -4247,14 +4288,16 @@ header nav.has-selection.is-vertical::before {
     modal.scrollTop = 0;
   }
   var archiveRow = (p) => "<span><small>" + esc(p.cat) + '</small><br><span class="archive-title">' + esc(p.title) + "</span></span><small>" + date(p) + "</small>";
-  function postList(posts, action = "readPost") {
+  function postList(posts, action = "readPost", online2 = false) {
     return posts.map(
-      (p) => action === "readPost" ? '<a class="archive" href="#post-' + p.id + '" data-action="openPost">' + archiveRow(p) + "</a>" : '<button class="archive" data-action="' + action + '" data-id="' + p.id + '">' + archiveRow(p) + "</button>"
+      (p) => action === "readPost" ? '<a class="archive" href="' + postHref(p, online2) + '" data-action="openPost">' + archiveRow(p) + "</a>" : '<button class="archive" data-action="' + action + '" data-id="' + p.id + '">' + archiveRow(p) + "</button>"
     ).join("") || '<p class="empty">没有找到文章</p>';
   }
-  var date = (p) => p.date.replaceAll("-", ".");
 
   // src/js/reader.js
+  var base = document.querySelector("base[data-blog]");
+  var online = !!(reader && base && /^https?:$/.test(location.protocol));
+  if (base) base.href = online ? base.href : new URL("index.html", base.href).href;
   var filter = "全部";
   var copyTimers = /* @__PURE__ */ new WeakMap();
   var hero = document.querySelector(".hero");
@@ -4279,11 +4322,6 @@ header nav.has-selection.is-vertical::before {
     if (!readProgress) return null;
     return readProgress.querySelector("span") || readProgress.appendChild(document.createElement("span"));
   }
-  function readingMinutes(body) {
-    const text = stripImages(body).replace(/^#+ /gm, "").replace(/\s+/g, "");
-    return Math.max(1, Math.ceil([...text].length / 400));
-  }
-  var meta = (p, withReading = false) => '<div class="meta"><span class="tag" data-category="' + cats.indexOf(p.cat) + '">' + esc(p.cat) + "</span>" + date(p) + (withReading ? '<span class="read-time">· 约 ' + readingMinutes(p.body) + " 分钟阅读</span>" : "") + "</div>";
   function render() {
     $("brand").textContent = data.name + "'s Blog";
     $("bio").textContent = data.bio;
@@ -4293,21 +4331,23 @@ header nav.has-selection.is-vertical::before {
     $("filters").innerHTML = ["全部", ...cats].map(
       (c) => '<button aria-pressed="' + (filter === c) + '" class="' + (filter === c ? "active" : "") + '" data-action="choose">' + c + "</button>"
     ).join("");
-    $("posts").innerHTML = visible().filter((p) => filter === "全部" || p.cat === filter).map((p) => {
-      const thumb = firstImage(p.body, p.images);
-      return '<a class="post glass' + (thumb ? " has-thumb" : "") + '" href="#post-' + p.id + '">' + (thumb ? '<div class="post-thumb"><img src="' + thumb.src + '" alt="" loading="lazy" decoding="async"></div>' : "") + "<div>" + meta(p) + "<h3>" + esc(p.title) + '</h3><p class="summary">' + esc(summary(p.body)) + '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a>';
-    }).join("") || '<p class="empty">这里还没有文章</p>';
+    $("posts").innerHTML = cards(visible(), filter, online);
   }
   function choose(c) {
     filter = c;
     render();
   }
   function currentPostId() {
-    const match = location.hash.match(/^#post-(\d+)$/);
-    return match ? Number(match[1]) : null;
-  }
-  function pagerLink(post, direction, label) {
-    return post ? '<a class="pager-card glass ' + direction + '" href="#post-' + post.id + '"><small>' + label + "</small><span>" + esc(post.title) + "</span></a>" : '<span class="pager-card pager-empty" aria-hidden="true"></span>';
+    const match = location.hash.match(/^#post-(-?\d+)$/);
+    if (match) {
+      const id = Number(match[1]);
+      const post = online && visible().find((p) => p.id === id);
+      if (post) history.replaceState(null, "", new URL(postHref(post, true), base.href));
+      return id;
+    }
+    if (!base?.isConnected) return null;
+    const path = location.pathname.replace(/index\.html$/, "");
+    return visible().find((p) => new URL(postHref(p, true), base.href).pathname === path)?.id ?? null;
   }
   function setActiveSection(id) {
     if (!id || activeSection === id) return;
@@ -4465,9 +4505,7 @@ header nav.has-selection.is-vertical::before {
     } else {
       const p = posts[index];
       document.title = p.title + " · " + data.name + "'s Blog";
-      const prev = posts[index - 1];
-      const next = posts[index + 1];
-      postView.innerHTML = '<div class="article-bar"><button class="pill" data-action="home">← 返回首页</button><div class="article-actions"><button class="pill" data-action="copyLink">复制链接</button>' + (reader ? "" : '<button class="pill" data-action="edit" data-id="' + p.id + '">编辑文章</button>') + '</div></div><div class="article-shell glass"><div class="article-head">' + meta(p, true) + "<h1>" + esc(p.title) + "</h1></div>" + note(p.body, p.images) + '</div><nav class="article-pager' + (prev || next ? "" : " article-pager-empty") + '" aria-label="文章导航">' + pagerLink(prev, "prev", "← 上一篇") + pagerLink(next, "next", "下一篇 →") + '</nav><div class="article-foot"><button class="pill" data-action="home">返回首页</button></div>';
+      postView.innerHTML = articleHtml(posts, index, reader, online);
       setupArticleToc();
       reading = true;
       articleResize.observe(postView);
@@ -4481,7 +4519,13 @@ header nav.has-selection.is-vertical::before {
     }
   }
   function home() {
-    if (location.hash)
+    if (online) {
+      if (location.pathname !== new URL(base.href).pathname || location.hash)
+        history.pushState(null, "", base.href);
+    } else if (base && location.pathname !== new URL(base.href).pathname) {
+      location.assign(new URL("index.html", base.href));
+      return;
+    } else if (location.hash)
       try {
         history.pushState(null, "", location.pathname + location.search);
       } catch {
@@ -4499,7 +4543,9 @@ header nav.has-selection.is-vertical::before {
     const scope = $("scope");
     scope.value = filter;
     scope.onchange = () => $("results").innerHTML = postList(
-      visible().filter((p) => scope.value === "全部" || p.cat === scope.value)
+      visible().filter((p) => scope.value === "全部" || p.cat === scope.value),
+      "readPost",
+      online
     );
     scope.onchange();
   }
@@ -4512,7 +4558,9 @@ header nav.has-selection.is-vertical::before {
     q.oninput = () => $("results").innerHTML = postList(
       visible().filter(
         (p) => (p.title + p.cat + stripImages(p.body, true)).toLowerCase().includes(q.value.trim().toLowerCase())
-      )
+      ),
+      "readPost",
+      online
     );
     q.focus();
     q.oninput();
@@ -4681,7 +4729,7 @@ header nav.has-selection.is-vertical::before {
     const original = fit === 1 && file.type === "image/png" && file.size <= HARD_LIMIT_BYTES ? await stripPng(file) : null;
     if (original && original.size <= TARGET_BYTES)
       return { dataUrl: await readDataUrl(original), bytes: original.size };
-    const base = render2(img, fit);
+    const base2 = render2(img, fit);
     let best = original;
     for (const [scale, quality] of [
       [1, 0.9],
@@ -4689,7 +4737,7 @@ header nav.has-selection.is-vertical::before {
       [0.8, 0.78],
       [0.6, 0.72]
     ]) {
-      const blob = await encode(scale === 1 ? base : render2(base, scale), quality);
+      const blob = await encode(scale === 1 ? base2 : render2(base2, scale), quality);
       if (!best || blob.size < best.size) best = blob;
       if (best.size <= TARGET_BYTES) break;
     }
@@ -4798,7 +4846,8 @@ header nav.has-selection.is-vertical::before {
       <input aria-label="日期" type="date" required id="date">
     </div>
     <div class="tools">
-      <button type="button" id="outline">插入栏目模板</button>
+      <button type="button" id="permalink">永久链接</button>
+        <button type="button" id="outline">插入栏目模板</button>
       <button type="button" id="bold" title="Ctrl / ⌘ + B">加粗</button>
       <button type="button" id="snippet">代码块</button>
       <button type="button" id="image">插入图片</button>
@@ -4817,6 +4866,18 @@ header nav.has-selection.is-vertical::before {
     </div>
   </form>`;
     document.body.append(page);
+    let slug = p?.slug || "";
+    $("permalink").onclick = () => {
+      const value = prompt("文章网址 /posts/…/，留空使用文章 ID。修改后原路径将失效。", slug);
+      if (value === null) return;
+      const next = value.trim();
+      if (next && !validSlug(next))
+        return alert("请使用小写英文、数字和单个连字符，最多 80 个字符，避开系统保留名。");
+      if (rest.some((post) => slugOf(post) === (next || String(id))))
+        return alert("这个永久链接已被使用");
+      slug = next;
+      changed();
+    };
     $("title").value = p?.title || "";
     $("body").value = p?.body || "";
     $("cat").value = p?.cat || (filter === "全部" ? cats[0] : filter);
@@ -4849,6 +4910,7 @@ header nav.has-selection.is-vertical::before {
       const used = collect(body);
       return {
         id: id ?? Date.now(),
+        ...slug ? { slug } : {},
         title: $("title").value.trim(),
         body,
         date: $("date").value,
@@ -4985,6 +5047,7 @@ header nav.has-selection.is-vertical::before {
       e.preventDefault();
       if (busy) return alert("请等待插图处理完成。");
       const post = build(e.submitter?.value === "draft");
+      if (rest.some((other) => slugOf(other) === slugOf(post))) return alert("这个永久链接已被使用");
       if (!post.title || !post.body) return alert("请填写标题和正文");
       save({ ...data, posts: [post, ...rest] });
     };
@@ -5026,6 +5089,7 @@ header nav.has-selection.is-vertical::before {
         recover.onclick = () => {
           if (dirty || busy) return;
           Object.assign(images, last.images);
+          slug = last.slug || "";
           for (const field of ["title", "body", "cat", "date"]) $(field).value = last[field];
           recover.hidden = true;
           layout2();
@@ -5090,8 +5154,8 @@ header nav.has-selection.is-vertical::before {
         if (![name, bio, about2].every((v) => typeof v === "string") || !Array.isArray(posts))
           throw Error();
         const ids = /* @__PURE__ */ new Set();
-        const clean = posts.map(({ id, title, body, date: date2, cat, draft, images }) => {
-          if (!Number.isSafeInteger(id) || ids.has(id) || ![title, body, date2, cat].every((v) => typeof v === "string") || !/^\d{4}-\d\d-\d\d$/.test(date2))
+        const clean = posts.map(({ id, slug, title, body, date: date2, cat, draft, images }) => {
+          if (!Number.isSafeInteger(id) || ids.has(id) || slug !== void 0 && !validSlug(slug) || ![title, body, date2, cat].every((v) => typeof v === "string") || !/^\d{4}-\d\d-\d\d$/.test(date2))
             throw Error();
           ids.add(id);
           if (Object.hasOwn(legacy, cat)) cat = legacy[cat];
@@ -5106,6 +5170,7 @@ header nav.has-selection.is-vertical::before {
           }
           return {
             id,
+            ...slug ? { slug } : {},
             title,
             body,
             date: date2,
@@ -5837,6 +5902,18 @@ header nav.has-selection.is-vertical::before {
       }, "已解除本地目录绑定。")
     });
   document.addEventListener("click", (event) => {
+    if (online && !event.defaultPrevented && event.button === 0) {
+      const link = event.target.closest('a.post, a.pager-card, a.archive, a[data-action="home"]');
+      if (link) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target) return;
+        event.preventDefault();
+        if (modal.open) modal.close();
+        if (link.dataset.action === "home") return home();
+        if (location.href !== link.href) history.pushState(null, "", link.href);
+        navigate();
+        return;
+      }
+    }
     const target = event.target.closest("button[data-action], a[data-action]");
     if (!target || !Object.hasOwn(actions, target.dataset.action)) return;
     if (target.tagName === "A" && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))
@@ -5848,7 +5925,12 @@ header nav.has-selection.is-vertical::before {
     if (reader || !writingRoute()) route();
   }
   navigate();
-  window.addEventListener("hashchange", navigate);
+  if (online)
+    window.addEventListener("popstate", () => {
+      if (modal.open) modal.close();
+      navigate();
+    });
+  else window.addEventListener("hashchange", navigate);
   setupGlass();
   setupPlayer();
   revealPage();

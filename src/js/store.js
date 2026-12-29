@@ -4,6 +4,7 @@
  * 并在本地写作模式下使用 IndexedDB 大容量二进制存储（自动无损迁移旧 localStorage 数据）
  * 与可选的本地硬盘目录直写（File System Access API），同时计算真实存储占用。
  */
+import { templates, cats } from './pages.js'
 import { initial } from './defaults.js'
 import { isImageData } from './format.js'
 import {
@@ -31,15 +32,6 @@ const MIME_TO_EXT = {
   'image/gif': 'gif',
 }
 
-// 4 大核心栏目及其在编辑器「插入栏目模板」功能中生成的二级标题大纲
-const templates = {
-  学习笔记: ['要解决的问题', '核心概念', '推导与例题', '易错点', '自测'],
-  项目开发: ['项目目标', '材料与工具', '实现过程', '遇到的问题', '成品与复盘'],
-  日常生活: ['当时的场景', '一个细节', '现在的想法'],
-  兴趣分享: ['这次想分享什么', '最吸引我的地方', '推荐理由'],
-}
-const cats = Object.keys(templates)
-
 // 历史版本旧分类名称到现行 4 大栏目的自动映射表，确保旧备份与旧缓存无缝兼容
 const legacy = {
   嵌入式开发: '项目开发',
@@ -64,8 +56,9 @@ function cleanBlog(src) {
     name: src.name,
     bio: src.bio,
     about: src.about,
-    posts: src.posts.map(({ id, title, body, date, cat, draft, images }) => ({
+    posts: src.posts.map(({ id, slug, title, body, date, cat, draft, images }) => ({
       id,
+      ...(slug ? { slug } : {}),
       title,
       body,
       date,
@@ -121,6 +114,7 @@ function viewSignature(blog) {
     posts: blog.posts.map((p) => [
       p.id,
       p.title,
+      p.slug,
       p.date,
       p.cat,
       !!p.draft,
@@ -294,6 +288,7 @@ async function dehydrate(blog, ts) {
     }
     posts.push({
       id: post.id,
+      ...(post.slug ? { slug: post.slug } : {}),
       title: post.title,
       body: post.body,
       date: post.date,
@@ -343,6 +338,7 @@ function hydrate(snapshot, blobs) {
       }
       return {
         id: post.id,
+        ...(post.slug ? { slug: post.slug } : {}),
         title: post.title,
         body: post.body,
         date: post.date,
@@ -412,8 +408,9 @@ function writeFastCache(blog, ts) {
       name: blog.name,
       bio: blog.bio,
       about: blog.about,
-      posts: blog.posts.map(({ id, title, body, date, cat, draft }) => ({
+      posts: blog.posts.map(({ id, slug, title, body, date, cat, draft }) => ({
         id,
+        ...(slug ? { slug } : {}),
         title,
         body,
         date,
@@ -541,7 +538,7 @@ function usage(next) {
     name: next.name,
     bio: next.bio,
     about: next.about,
-    posts: next.posts.map(({ id, title, body, date, cat, draft, images }) => {
+    posts: next.posts.map(({ id, slug, title, body, date, cat, draft, images }) => {
       if (images) {
         for (const value of Object.values(images)) {
           if (typeof value !== 'string' || seen.has(value)) continue
@@ -554,7 +551,7 @@ function usage(next) {
           }
         }
       }
-      return { id, title, body, date, cat, draft }
+      return { id, slug, title, body, date, cat, draft }
     }),
   }
   bytes += new TextEncoder().encode(JSON.stringify(textClone)).length

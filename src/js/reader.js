@@ -1,12 +1,17 @@
 /**
  * 首页浏览与独立文章阅读模块（reader.js）
- * 负责首页列表/网格渲染、栏目筛选、`#post-<id>` Hash 路由切换、文章阅读时长估算、
+ * 负责首页列表/网格渲染、栏目筛选、文章路由切换、文章阅读时长估算、
  * 顶部阅读进度条更新、`h3` 章节目录（桌面左栏 + 移动折叠抽屉）生成与滚动定位，
  * 以及归档、全文搜索、关于弹窗和文章链接复制。
  */
 import { data, reader, cats, visible, usage, getStorageInfo } from './store.js'
-import { $, show, postList, date, revealRoute, foldHeader } from './ui.js'
-import { esc, note, stripImages, summary, firstImage } from './format.js'
+import { $, show, postList, revealRoute, foldHeader } from './ui.js'
+import { esc, stripImages } from './format.js'
+import { cards, articleHtml, postHref } from './pages.js'
+const base = document.querySelector('base[data-blog]')
+const online = !!(reader && base && /^https?:$/.test(location.protocol))
+// pushState 后固定资源根目录，保持图片与音乐路径有效。
+if (base) base.href = online ? base.href : new URL('index.html', base.href).href
 let filter = '全部'
 const copyTimers = new WeakMap()
 const hero = document.querySelector('.hero')
@@ -35,22 +40,6 @@ function progressBar() {
     readProgress.querySelector('span') || readProgress.appendChild(document.createElement('span'))
   )
 }
-/** 按去空白后的有效字符数（约 400 字/分钟）估算文章阅读时长，最少显示 1 分钟 */
-function readingMinutes(body) {
-  const text = stripImages(body).replace(/^#+ /gm, '').replace(/\s+/g, '')
-  return Math.max(1, Math.ceil([...text].length / 400))
-}
-const meta = (p, withReading = false) =>
-  '<div class="meta"><span class="tag" data-category="' +
-  cats.indexOf(p.cat) +
-  '">' +
-  esc(p.cat) +
-  '</span>' +
-  date(p) +
-  (withReading
-    ? '<span class="read-time">· 约 ' + readingMinutes(p.body) + ' 分钟阅读</span>'
-    : '') +
-  '</div>'
 /** 渲染品牌标题、简介、页脚、文章数徽标、栏目筛选条与当前筛选下的文章卡片流 */
 function render() {
   $('brand').textContent = data.name + "'s Blog"
@@ -70,55 +59,23 @@ function render() {
         '</button>',
     )
     .join('')
-  $('posts').innerHTML =
-    visible()
-      .filter((p) => filter === '全部' || p.cat === filter)
-      .map((p) => {
-        const thumb = firstImage(p.body, p.images)
-        return (
-          '<a class="post glass' +
-          (thumb ? ' has-thumb' : '') +
-          '" href="#post-' +
-          p.id +
-          '">' +
-          (thumb
-            ? '<div class="post-thumb"><img src="' +
-              thumb.src +
-              '" alt="" loading="lazy" decoding="async"></div>'
-            : '') +
-          '<div>' +
-          meta(p) +
-          '<h3>' +
-          esc(p.title) +
-          '</h3><p class="summary">' +
-          esc(summary(p.body)) +
-          '</p></div><span class="circle arrow"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></span></a>'
-        )
-      })
-      .join('') || '<p class="empty">这里还没有文章</p>'
+  $('posts').innerHTML = cards(visible(), filter, online)
 }
 function choose(c) {
   filter = c
   render()
 }
-// 仅 `#post-<数字>` 被识别为独立文章路由；其余任意空或未知 Hash 均停留在首页
 function currentPostId() {
-  const match = location.hash.match(/^#post-(\d+)$/)
-  return match ? Number(match[1]) : null
-}
-/** 生成文章底部的「上一篇 / 下一篇」导航卡片；无对应文章时输出占位节点维持双列对齐 */
-function pagerLink(post, direction, label) {
-  return post
-    ? '<a class="pager-card glass ' +
-        direction +
-        '" href="#post-' +
-        post.id +
-        '"><small>' +
-        label +
-        '</small><span>' +
-        esc(post.title) +
-        '</span></a>'
-    : '<span class="pager-card pager-empty" aria-hidden="true"></span>'
+  const match = location.hash.match(/^#post-(-?\d+)$/)
+  if (match) {
+    const id = Number(match[1])
+    const post = online && visible().find((p) => p.id === id)
+    if (post) history.replaceState(null, '', new URL(postHref(post, true), base.href))
+    return id
+  }
+  if (!base?.isConnected) return null
+  const path = location.pathname.replace(/index\.html$/, '')
+  return visible().find((p) => new URL(postHref(p, true), base.href).pathname === path)?.id ?? null
 }
 /** 同步桌面左栏与移动端折叠目录中的当前激活章节高亮及 aria-current 状态 */
 function setActiveSection(id) {
@@ -313,34 +270,7 @@ function renderRoute(id) {
   } else {
     const p = posts[index]
     document.title = p.title + ' · ' + data.name + "'s Blog"
-    const prev = posts[index - 1]
-    const next = posts[index + 1]
-    postView.innerHTML =
-      '<div class="article-bar">' +
-      '<button class="pill" data-action="home">← 返回首页</button>' +
-      '<div class="article-actions">' +
-      '<button class="pill" data-action="copyLink">复制链接</button>' +
-      (reader
-        ? ''
-        : '<button class="pill" data-action="edit" data-id="' + p.id + '">编辑文章</button>') +
-      '</div>' +
-      '</div>' +
-      '<div class="article-shell glass">' +
-      '<div class="article-head">' +
-      meta(p, true) +
-      '<h1>' +
-      esc(p.title) +
-      '</h1>' +
-      '</div>' +
-      note(p.body, p.images) +
-      '</div>' +
-      '<nav class="article-pager' +
-      (prev || next ? '' : ' article-pager-empty') +
-      '" aria-label="文章导航">' +
-      pagerLink(prev, 'prev', '← 上一篇') +
-      pagerLink(next, 'next', '下一篇 →') +
-      '</nav>' +
-      '<div class="article-foot"><button class="pill" data-action="home">返回首页</button></div>'
+    postView.innerHTML = articleHtml(posts, index, reader, online)
     setupArticleToc()
     reading = true
     articleResize.observe(postView)
@@ -356,7 +286,13 @@ function renderRoute(id) {
 /** 返回首页并清空地址栏 Hash（兼容 file:// 本地协议对 pushState 的限制） */
 function home() {
   // 在 http(s) 下用 pushState 无刷新抹除 # 号；部分浏览器在 file:// 下拒绝 pushState，自动回退直接清空 hash
-  if (location.hash)
+  if (online) {
+    if (location.pathname !== new URL(base.href).pathname || location.hash)
+      history.pushState(null, '', base.href)
+  } else if (base && location.pathname !== new URL(base.href).pathname) {
+    location.assign(new URL('index.html', base.href))
+    return
+  } else if (location.hash)
     try {
       history.pushState(null, '', location.pathname + location.search)
     } catch {
@@ -378,6 +314,8 @@ function archive() {
   scope.onchange = () =>
     ($('results').innerHTML = postList(
       visible().filter((p) => scope.value === '全部' || p.cat === scope.value),
+      'readPost',
+      online,
     ))
   scope.onchange()
 }
@@ -394,6 +332,8 @@ function searchPosts() {
           .toLowerCase()
           .includes(q.value.trim().toLowerCase()),
       ),
+      'readPost',
+      online,
     ))
   q.focus()
   q.oninput()
@@ -501,6 +441,7 @@ function about() {
   )
 }
 export {
+  online,
   layout,
   filter,
   render,
